@@ -5,7 +5,7 @@ Tracks uploaded evidence, SHA-256 duplicate checks, background jobs, and results
 
 import json
 import sqlite3
-from datetime import datetime
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
@@ -101,7 +101,7 @@ def register_evidence(
     is_duplicate: bool = False,
     duplicate_of: Optional[str] = None,
 ) -> Dict[str, Any]:
-    created_at = datetime.utcnow().isoformat()
+    created_at = datetime.now(timezone.utc).replace(tzinfo=None).isoformat()
     conn = get_connection()
     try:
         conn.execute(
@@ -155,7 +155,7 @@ def upsert_job(
     message: str = "",
     error: Optional[str] = None,
 ) -> None:
-    updated_at = datetime.utcnow().isoformat()
+    updated_at = datetime.now(timezone.utc).replace(tzinfo=None).isoformat()
     conn = get_connection()
     try:
         conn.execute(
@@ -189,7 +189,7 @@ def get_job(job_id: str) -> Optional[Dict[str, Any]]:
 
 
 def save_analysis_result(evidence_id: str, result: Dict[str, Any], report_hash: str) -> None:
-    created_at = datetime.utcnow().isoformat()
+    created_at = datetime.now(timezone.utc).replace(tzinfo=None).isoformat()
     modalities = result.get("modality_scores", {})
     conn = get_connection()
     try:

@@ -43,12 +43,15 @@ def generate_gradcam_heatmap(
         target_layers = [model.backbone.conv_head]
 
         cam = GradCAM(model=model, target_layers=target_layers)
+        try:
+            input_tensor = face_tensor.unsqueeze(0).to(device)
+            targets = [BinaryClassifierOutputTarget(1)]  # Class 1 = Fake / Manipulation
 
-        input_tensor = face_tensor.unsqueeze(0).to(device)
-        targets = [BinaryClassifierOutputTarget(0)]  # Class 0 = output neuron
-
-        grayscale_cam = cam(input_tensor=input_tensor, targets=targets)
-        grayscale_cam = grayscale_cam[0, :]
+            grayscale_cam = cam(input_tensor=input_tensor, targets=targets)
+            grayscale_cam = grayscale_cam[0, :]
+        finally:
+            if hasattr(cam, "activations_and_grads"):
+                cam.activations_and_grads.release()
 
         # Normalize face for overlay
         face_normalized = face_rgb.astype(np.float32) / 255.0

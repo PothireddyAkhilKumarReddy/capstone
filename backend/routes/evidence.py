@@ -35,22 +35,37 @@ async def upload_evidence(file: UploadFile = File(...)):
             detail=f"Unsupported file type '{ext}'. Allowed: images and videos.",
         )
 
-    content = await file.read()
-    if not content:
-        raise HTTPException(status_code=400, detail="Uploaded file is empty.")
+    sha256_obj = hashlib.sha256()
+    total_bytes = 0
+    tmp_path = UPLOADS_DIR / f"tmp-{uuid.uuid4().hex}{ext}"
+    try:
+        with open(tmp_path, "wb") as f:
+            while True:
+                chunk = await file.read(1024 * 1024)
+                if not chunk:
+                    break
+                sha256_obj.update(chunk)
+                f.write(chunk)
+                total_bytes += len(chunk)
 
-    sha256_hash = hashlib.sha256(content).hexdigest()
-    file_size_mb = round(len(content) / (1024 * 1024), 3)
+        if total_bytes == 0:
+            tmp_path.unlink(missing_ok=True)
+            raise HTTPException(status_code=400, detail="Uploaded file is empty.")
 
-    # Duplicate check
-    existing = find_by_sha256(sha256_hash)
-    is_duplicate = existing is not None
-    duplicate_of = existing["evidence_id"] if existing else None
+        sha256_hash = sha256_obj.hexdigest()
+        file_size_mb = round(total_bytes / (1024 * 1024), 3)
 
-    evidence_id = f"PT-{sha256_hash[:8].upper()}-{uuid.uuid4().hex[:4].upper()}"
-    stored_path = UPLOADS_DIR / f"{evidence_id}{ext}"
-    with open(stored_path, "wb") as f:
-        f.write(content)
+        # Duplicate check
+        existing = find_by_sha256(sha256_hash)
+        is_duplicate = existing is not None
+        duplicate_of = existing["evidence_id"] if existing else None
+
+        evidence_id = f"PT-{sha256_hash[:8].upper()}-{uuid.uuid4().hex[:4].upper()}"
+        stored_path = UPLOADS_DIR / f"{evidence_id}{ext}"
+        tmp_path.replace(stored_path)
+    except Exception:
+        tmp_path.unlink(missing_ok=True)
+        raise
 
     record = register_evidence(
         evidence_id=evidence_id,

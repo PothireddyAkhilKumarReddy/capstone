@@ -2,6 +2,15 @@
  * PoseTrust API Client
  */
 const API = {
+  escapeHtml(str) {
+    return String(str ?? "")
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;")
+      .replace(/'/g, "&#39;");
+  },
+
   base() {
     return (window.POSETRUST_CONFIG && window.POSETRUST_CONFIG.API_BASE) || "";
   },

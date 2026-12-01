@@ -6,7 +6,7 @@ Provides forensic chain-of-custody hashing for input files and analysis results.
 import hashlib
 import json
 from pathlib import Path
-from datetime import datetime
+from datetime import datetime, timezone
 
 
 def hash_file(file_path: str) -> str:
@@ -29,7 +29,9 @@ def hash_result(result: dict) -> str:
     Only hashes the deterministic fields.
     """
     hashable = {
-        "verdict": "fake" if result.get("overall_fake_probability", 0) > 0.5 else "real",
+        "verdict": result.get("outcome") or (
+            "Potential Manipulation" if result.get("overall_fake_probability", 0) >= 0.5 else "No Strong Indication"
+        ),
         "score": result.get("overall_fake_probability"),
         "file_hash": result.get("file_hash"),
         "timestamp": result.get("analysis_timestamp"),
@@ -50,8 +52,8 @@ def create_chain_of_custody(
         "input_file_hash_sha256": input_hash,
         "analysis_result_hash_sha256": result_hash,
         "model": model_name,
-        "timestamp": datetime.now().isoformat(),
-        "tool": "PoseTrust v1.0",
+        "timestamp": datetime.now(timezone.utc).isoformat(),
+        "tool": "PoseTrust v2.0",
     }
     record_str = json.dumps(record, sort_keys=True)
     record["record_hash_sha256"] = hashlib.sha256(record_str.encode()).hexdigest()

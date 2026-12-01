@@ -9,9 +9,9 @@
 
 PoseTrust separates its **Python FastAPI ML Backend** (`backend/`) from its **6-Page Forensic Web UI** (`frontend/`):
 
-- **Visual Stream:** MTCNN/OpenCV face detection + fine-tuned **EfficientNet-B0** (face-swaps) + **AI-Image Diffusion Detector** (AI portraits) + **Grad-CAM** attribution heatmaps
+- **Visual Stream:** MTCNN / OpenCV Haar face detection + fine-tuned **EfficientNet-B0** (face-swaps) + **CommunityForensics ViT** (`buildborderless/CommunityForensics-DeepfakeDet-ViT`, AI portraits) + **Grad-CAM** attribution heatmaps
 - **Spectral Stream:** **128×128 Hann-windowed 2D FFT** (`312-dim` descriptors + spectrum heatmap) + optional **ViT-B/16** (`768-dim` spatial embeddings)
-- **Whole-Body Pose Stream:** **RTMW / RTMLib (`133-keypoint`)** landmark extraction + **Temporal Pose Dynamics** (jitter, frozen limbs, head-shoulder sync) + interactive **HTML5 Canvas skeleton player**
+- **Whole-Body Pose Stream:** **RTMW / RTMLib Lightweight (`133-keypoint`)** landmark extraction + **Temporal Pose Dynamics** (confidence-masked jitter, frozen limbs, head-shoulder sync) + interactive **HTML5 Canvas skeleton player**
 - **Audio & Lip-Sync Stream:** **Wav2Vec2** voice-clone detection + lag-swept **RTMW 20-point Lip-Aperture (MAR)** vs speech energy sync
 - **Forensics & Custody:** **SHA-256** evidence hashing, duplicate detection, SQLite registry, side-by-side comparison, and **PDF forensic reports**
 

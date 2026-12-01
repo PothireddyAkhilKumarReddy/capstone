@@ -8,6 +8,7 @@ Serves:
 """
 
 import os
+from contextlib import asynccontextmanager
 from pathlib import Path
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
@@ -26,25 +27,28 @@ FRONTEND_DIR = BASE_DIR.parent / "frontend"
 UPLOADS_DIR.mkdir(parents=True, exist_ok=True)
 ARTIFACTS_DIR.mkdir(parents=True, exist_ok=True)
 
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    init_db()
+    yield
+
+
 app = FastAPI(
     title="PoseTrust Forensic API",
     description="Explainable Audio-Visual & Whole-Body Pose Deepfake Detection API",
     version="2.0.0",
+    lifespan=lifespan,
 )
 
 # Allow Vercel frontend & local dev origins
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["*"],
-    allow_credentials=True,
+    allow_credentials=False,
     allow_methods=["*"],
     allow_headers=["*"],
 )
-
-
-@app.on_event("startup")
-def on_startup():
-    init_db()
 
 
 @app.get("/favicon.ico", include_in_schema=False)

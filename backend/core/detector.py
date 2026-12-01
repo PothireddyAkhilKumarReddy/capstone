@@ -134,7 +134,7 @@ class DeepfakeDetector:
 
         # Batch buffer for EfficientNet-B0
         BATCH_SIZE = 32
-        pending_faces: List[Tuple[int, np.ndarray, List[int]]] = []  # (frame_list_idx, primary_face_rgb, box)
+        pending_faces: List[Tuple[int, int, np.ndarray, List[int]]] = []  # (frame_list_idx, orig_idx, primary_face_rgb, box)
         batch_face_crops: List[np.ndarray] = []
         batch_face_counts: List[Tuple[int, int]] = []  # (frame_list_idx, num_faces)
 
@@ -148,6 +148,16 @@ class DeepfakeDetector:
         total_faces = 0
         processed_count = 0
 
+        # Run whole-body pose at ~5 FPS keyframes (up to ~120 samples) while scanning 100% of faces
+        src_fps = float(video_meta.get("fps") or 30.0) if is_video else 1.0
+        est_frames = int(video_meta.get("total_frames") or 0) if is_video else 1
+        if not is_video or sampling_mode != "all" or est_frames <= 24:
+            pose_stride = 1
+        else:
+            pose_stride = max(1, int(round(src_fps / 5.0)), est_frames // 120 if est_frames > 120 else 1)
+
+        ai_stride = max(1, est_frames // 4) if is_video and est_frames > 4 else 1
+
         def flush_batch() -> None:
             nonlocal top_key_heap
             if not batch_face_crops:
@@ -160,10 +170,10 @@ class DeepfakeDetector:
                 f_score = round(float(np.mean(frame_probs)), 4)
                 frame_scores[frame_list_idx] = f_score
 
-            # Update top suspicious faces heap (prioritize high scores, tiebreak earlier)
-            for frame_list_idx, primary_face, box in pending_faces:
+            # Update top suspicious faces heap using true original video frame index
+            for frame_list_idx, f_orig_idx, primary_face, box in pending_faces:
                 sc = frame_scores[frame_list_idx]
-                item = (sc, -frame_list_idx, primary_face, box)
+                item = (sc, -f_orig_idx, primary_face, box)
                 if len(top_key_heap) < 6:
                     heapq.heappush(top_key_heap, item)
                 elif sc > top_key_heap[0][0]:
@@ -172,6 +182,8 @@ class DeepfakeDetector:
             pending_faces.clear()
             batch_face_crops.clear()
             batch_face_counts.clear()
+
+        scan_label = "Zero-skip scan" if (not is_video or sampling_mode == "all") else f"Sampled scan ({sampling_mode})"
 
         for orig_idx, ts, est_total, frame in frame_iter:
             frame_list_idx = len(frame_scores)
@@ -185,7 +197,7 @@ class DeepfakeDetector:
                 notify(
                     pct,
                     "visual_analysis",
-                    f"Zero-skip scan: frame {processed_count}/{est_total} ({ts:.1f}s)...",
+                    f"{scan_label}: frame {processed_count}/{est_total} ({ts:.1f}s)...",
                 )
 
             # Face detection
@@ -197,9 +209,9 @@ class DeepfakeDetector:
 
                 batch_face_crops.extend(faces)
                 batch_face_counts.append((frame_list_idx, len(faces)))
-                pending_faces.append((frame_list_idx, primary_face, list(boxes[0]) if boxes else []))
+                pending_faces.append((frame_list_idx, orig_idx, primary_face, list(boxes[0]) if boxes else []))
 
-                # Mouth motion energy for lip-voice sync
+                # Mouth motion energy for lip-voice sync fallback
                 mouth_roi = cv2.cvtColor(primary_face[130:210, 60:164], cv2.COLOR_RGB2GRAY).astype(np.float32)
                 if prev_mouth is not None:
                     mouth_motion_scores.append(float(np.mean(np.abs(mouth_roi - prev_mouth))))
@@ -224,17 +236,21 @@ class DeepfakeDetector:
             else:
                 mouth_motion_scores.append(0.0)
 
-            # Streaming pose extraction (stores compact coords + lip MAR, never raw BGR frame)
+            # Streaming pose keyframes (~5 FPS) storing compact coords & frame_idx; lip MAR preserves timeline length
             if enable_pose:
-                p_res = self.pose_analyzer.extract_frame_pose(frame)
-                extracted_poses.append(p_res)
-                lip_mar_series.append(p_res.get("mouth_mar") if p_res else None)
+                if frame_list_idx == 0 or (frame_list_idx % pose_stride == 0):
+                    p_res = self.pose_analyzer.extract_frame_pose(frame)
+                    if p_res is not None:
+                        p_res["frame_idx"] = orig_idx + 1
+                    extracted_poses.append(p_res)
+                    lip_mar_series.append(p_res.get("mouth_mar") if p_res else None)
+                else:
+                    lip_mar_series.append(None)
 
-            # Full-frame + face-crop AI diffusion check on representative frames (1st + every ~15th, max 4)
-            if enable_ai_gen and (processed_count == 1 or processed_count % 15 == 0) and len(ai_gen_scores) < 4:
+            # Full-frame AI diffusion check on unmodified >=192px frames (representative keyframes, max 4)
+            if enable_ai_gen and (processed_count == 1 or (processed_count - 1) % ai_stride == 0) and len(ai_gen_scores) < 4:
                 frame_rgb = cv2.cvtColor(frame, cv2.COLOR_BGR2RGB)
-                p_face = faces[0] if faces else None
-                ai_sc = predict_ai_generated_rgb(frame_rgb, face_rgb=p_face)
+                ai_sc = predict_ai_generated_rgb(frame_rgb)
                 if ai_sc is not None:
                     ai_gen_scores.append(ai_sc)
 
@@ -367,8 +383,8 @@ class DeepfakeDetector:
             "analysis_time_seconds": elapsed,
             "models_used": {
                 "visual_classifier": "EfficientNet-B0 (Celeb-DF Face-Swap)",
-                "ai_diffusion": "umm-maybe/AI-image-detector" if ai_gen_score is not None else "Disabled / Unavailable",
-                "face_detector": "MTCNN / OpenCV",
+                "ai_diffusion": "buildborderless/CommunityForensics-DeepfakeDet-ViT" if ai_gen_score is not None else "Skipped (<192px) / Disabled",
+                "face_detector": "MTCNN / OpenCV Haar",
                 "spectral": "2D FFT (128x128 Hann, 312-dim)" if enable_fft else "Disabled",
                 "spatial_features": "ViT-B/16 (768-dim)" if vit_dim else "Disabled",
                 "pose": pose_result.get("backend", "Disabled"),

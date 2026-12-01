@@ -3,7 +3,7 @@ PoseTrust — Async Analysis & Job Polling Routes
 """
 
 import uuid
-from datetime import datetime
+from datetime import datetime, timezone
 from typing import Optional
 from fastapi import APIRouter, BackgroundTasks, HTTPException
 from pydantic import BaseModel
@@ -69,7 +69,7 @@ def _run_analysis_task(job_id: str, evidence_id: str, options: dict) -> None:
         results["is_duplicate"] = bool(ev["is_duplicate"])
         results["duplicate_of"] = ev["duplicate_of"]
         results["media_url"] = f"/uploads/{evidence_id}{ev['file_ext']}"
-        results["analysis_timestamp"] = datetime.utcnow().isoformat()
+        results["analysis_timestamp"] = datetime.now(timezone.utc).replace(tzinfo=None).isoformat()
 
         r_hash = hash_result(results)
         results["report_hash"] = r_hash

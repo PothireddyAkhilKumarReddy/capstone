@@ -40,17 +40,17 @@ class WholeBodyPoseAnalyzer:
         self._init_backend()
 
     def _init_backend(self) -> None:
-        # 1. Try RTMLib Wholebody (133 keypoints) as specified in the report
+        # 1. Try RTMLib Wholebody Lightweight (133 keypoints, >3x faster on CPU)
         try:
             from rtmlib import Wholebody
 
             self.wholebody = Wholebody(
                 to_openpose=False,
-                mode="balanced",
+                mode="lightweight",
                 backend="onnxruntime",
                 device="cpu",
             )
-            self.backend_name = "RTMW / RTMLib (133-Keypoint)"
+            self.backend_name = "RTMW / RTMLib Lightweight (133-Keypoint)"
             return
         except Exception:
             pass
@@ -163,18 +163,20 @@ class WholeBodyPoseAnalyzer:
         skeleton_frames = []
         coverages = []
         valid_coords = []
+        valid_masks = []
 
         for idx, pose in enumerate(extracted_poses):
             if pose is None:
-                skeleton_frames.append({"frame_idx": idx + 1, "detected": False, "keypoints": []})
                 continue
+            f_num = int(pose.get("frame_idx", idx + 1))
             skeleton_frames.append({
-                "frame_idx": idx + 1,
+                "frame_idx": f_num,
                 "detected": True,
                 "keypoints": pose["keypoints_norm"],
             })
             coverages.append(pose["coverage"])
             valid_coords.append(np.array([[p[0], p[1]] for p in pose["keypoints_norm"]], dtype=np.float32))
+            valid_masks.append(np.array([p[2] >= CONF_THRESHOLD for p in pose["keypoints_norm"]], dtype=bool))
 
         # Keep up to 120 evenly-spaced skeleton frames for UI Canvas animation
         if len(skeleton_frames) > 120:
@@ -210,29 +212,60 @@ class WholeBodyPoseAnalyzer:
         }
 
         if len(valid_coords) >= 3:
-            seq = np.stack(valid_coords, axis=0)
-            shoulder_mid = (seq[:, 5:6, :] + seq[:, 6:7, :]) / 2.0
-            shoulder_w = np.linalg.norm(seq[:, 5, :] - seq[:, 6, :], axis=-1, keepdims=True)
-            scale = np.maximum(np.median(shoulder_w), 0.05)
-            norm_seq = (seq - shoulder_mid) / scale
+            seq = np.stack(valid_coords, axis=0)      # (T, 17, 2)
+            mask = np.stack(valid_masks, axis=0)      # (T, 17)
 
+            # Anchor by visible shoulder midpoint/width, or visible head center when tight-cropped
+            both_sh = mask[:, 5] & mask[:, 6]
+            if np.any(both_sh):
+                anchor = np.where(
+                    both_sh[:, None, None],
+                    (seq[:, 5:6, :] + seq[:, 6:7, :]) / 2.0,
+                    np.mean(seq[:, 0:5, :], axis=1, keepdims=True),
+                )
+                sh_w = np.linalg.norm(seq[both_sh, 5, :] - seq[both_sh, 6, :], axis=-1)
+                scale = float(max(np.median(sh_w), 0.10))
+            else:
+                anchor = np.mean(seq[:, 0:5, :], axis=1, keepdims=True)
+                ear_w = np.linalg.norm(seq[:, 3, :] - seq[:, 4, :], axis=-1)
+                scale = float(max(np.median(ear_w) * 2.2, 0.20))
+
+            norm_seq = (seq - anchor) / scale
             vel = np.diff(norm_seq, axis=0)
+            vel_valid = mask[1:] & mask[:-1]
+            vel_mag = np.where(vel_valid, np.linalg.norm(vel, axis=-1), np.nan)
+
             accel = np.diff(vel, axis=0)
-            accel_mag = np.linalg.norm(accel, axis=-1)
-            vel_mag = np.linalg.norm(vel, axis=-1)
+            accel_valid = mask[2:] & mask[1:-1] & mask[:-2]
+            accel_mag = np.where(accel_valid, np.linalg.norm(accel, axis=-1), np.nan)
 
-            jitter_per_joint = np.mean(accel_mag, axis=0)
-            jitter_index = float(np.mean(jitter_per_joint))
+            jitter_per_joint = np.array([
+                float(np.nanmean(accel_mag[:, j])) if np.any(~np.isnan(accel_mag[:, j])) else 0.0
+                for j in range(17)
+            ])
+            visible_joints = [j for j in range(17) if np.sum(accel_valid[:, j]) >= 2]
+            jitter_index = float(np.mean(jitter_per_joint[visible_joints])) if visible_joints else 0.0
 
-            head_motion = float(np.mean(vel_mag[:, 0:5]))
-            limb_motion = float(np.mean(vel_mag[:, 5:11]))
-            frozen_score = float(np.clip((head_motion - limb_motion) / (head_motion + 0.02), 0.0, 1.0))
+            head_vel_vals = vel_mag[:, 0:5]
+            limb_vel_vals = vel_mag[:, 5:11]
+            head_motion = float(np.nanmean(head_vel_vals)) if np.any(~np.isnan(head_vel_vals)) else 0.0
+            # Only evaluate frozen upper-body limbs when upper-body keypoints are actually in frame
+            limb_visible_count = int(np.sum(~np.isnan(limb_vel_vals)))
+            if limb_visible_count >= 6:
+                limb_motion = float(np.nanmean(limb_vel_vals))
+                frozen_score = float(np.clip((head_motion - limb_motion) / (head_motion + 0.02), 0.0, 1.0))
+            else:
+                frozen_score = 0.0
 
-            head_v = np.mean(vel_mag[:, 0:3], axis=1)
-            sh_v = np.mean(vel_mag[:, 5:7], axis=1)
-            if np.std(head_v) > 1e-5 and np.std(sh_v) > 1e-5:
-                corr = float(np.corrcoef(head_v, sh_v)[0, 1])
-                head_shoulder_sync = float(np.clip((corr + 1.0) / 2.0, 0.0, 1.0))
+            head_v = np.nanmean(vel_mag[:, 0:3], axis=1) if np.any(~np.isnan(vel_mag[:, 0:3])) else np.array([])
+            sh_v = np.nanmean(vel_mag[:, 5:7], axis=1) if np.any(~np.isnan(vel_mag[:, 5:7])) else np.array([])
+            if len(head_v) >= 3 and len(sh_v) >= 3:
+                both_hs = ~np.isnan(head_v) & ~np.isnan(sh_v)
+                if np.sum(both_hs) >= 3 and np.std(head_v[both_hs]) > 1e-5 and np.std(sh_v[both_hs]) > 1e-5:
+                    corr = float(np.corrcoef(head_v[both_hs], sh_v[both_hs])[0, 1])
+                    head_shoulder_sync = float(np.clip((corr + 1.0) / 2.0, 0.0, 1.0))
+                else:
+                    head_shoulder_sync = 0.75
             else:
                 head_shoulder_sync = 0.75
 
@@ -244,7 +277,7 @@ class WholeBodyPoseAnalyzer:
             ]
             flagged = [
                 joint_names[i]
-                for i in range(17)
+                for i in visible_joints
                 if jitter_per_joint[i] > jitter_index * 1.6 and jitter_per_joint[i] > 0.04
             ]
 

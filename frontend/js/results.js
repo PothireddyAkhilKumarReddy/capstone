@@ -106,7 +106,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   new Chart(document.getElementById("radar-chart"), {
     type: "radar",
     data: {
-      labels: ["Visual (EffNet-B0)", "Spectral (2D FFT)", "Pose Dynamics", "Audio & Lip-Sync"],
+      labels: ["Visual Forensics", "Spectral (2D FFT)", "Pose Dynamics", "Audio & Lip-Sync"],
       datasets: [
         {
           label: "Anomaly Score (%)",
@@ -323,9 +323,11 @@ document.addEventListener("DOMContentLoaded", async () => {
   const audio = data.audio_analysis || {};
   const audioContent = document.getElementById("audio-content");
   if (!audio.available) {
-    audioContent.innerHTML = `<p style="color:var(--text-secondary);">Audio analysis unavailable: ${audio.reason || "No audio stream (image or silent video)."}</p>`;
+    audioContent.innerHTML = `<p style="color:var(--text-secondary);">Audio analysis unavailable: ${API.escapeHtml(audio.reason || "No speech/audio stream (image or silent/ambient video).")}</p>`;
   } else {
     const vFake = audio.voice_deepfake_score != null ? `${(audio.voice_deepfake_score * 100).toFixed(1)}%` : "N/A";
+    const lipSync = audio.lip_sync_score != null ? `${(audio.lip_sync_score * 100).toFixed(1)}%` : "N/A";
+    const audioRisk = audio.audio_anomaly_score != null ? `${(audio.audio_anomaly_score * 100).toFixed(1)}%` : "N/A";
     audioContent.innerHTML = `
       <div class="grid-5" style="margin-bottom:0.75rem;">
         <div class="kpi-card">
@@ -333,11 +335,11 @@ document.addEventListener("DOMContentLoaded", async () => {
           <div class="kpi-label">Voice Clone (Wav2Vec2)</div>
         </div>
         <div class="kpi-card">
-          <div class="kpi-value">${(audio.lip_sync_score * 100).toFixed(1)}%</div>
+          <div class="kpi-value">${lipSync}</div>
           <div class="kpi-label">Lip-Voice Sync</div>
         </div>
         <div class="kpi-card">
-          <div class="kpi-value">${(audio.audio_anomaly_score * 100).toFixed(1)}%</div>
+          <div class="kpi-value">${audioRisk}</div>
           <div class="kpi-label">Audio Risk</div>
         </div>
         <div class="kpi-card">
@@ -350,7 +352,7 @@ document.addEventListener("DOMContentLoaded", async () => {
         </div>
       </div>
       <p style="font-size:0.82rem; color:var(--text-muted); margin:0;">
-        Lip-sync source: <span class="mono">${audio.lip_sync_source || "mouth_roi"}</span> · Audio model: <span class="mono">${audio.audio_model || "Acoustic"}</span> · Duration: ${audio.duration_seconds}s
+        Lip-sync source: <span class="mono">${API.escapeHtml(audio.lip_sync_source || "mouth_roi")}</span> · Audio model: <span class="mono">${API.escapeHtml(audio.audio_model || "Acoustic")}</span> · Duration: ${audio.duration_seconds}s
       </p>
     `;
     new Chart(document.getElementById("audio-chart"), {
@@ -392,7 +394,7 @@ document.addEventListener("DOMContentLoaded", async () => {
         <div class="kpi-label" style="margin-bottom:0.5rem;">Models &amp; Pipeline Metadata</div>
         <ul style="margin:0; padding-left:1.2rem; color:var(--text-secondary); font-size:0.88rem;">
           ${Object.entries(data.models_used || {})
-            .map(([k, v]) => `<li><strong>${k}:</strong> ${v}</li>`)
+            .map(([k, v]) => `<li><strong>${API.escapeHtml(k)}:</strong> ${API.escapeHtml(v)}</li>`)
             .join("")}
         </ul>
       </div>

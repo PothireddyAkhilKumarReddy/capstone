@@ -97,7 +97,8 @@ def analyze_audio_and_sync(
     Analyze video audio track (Wav2Vec2 voice-clone detection + acoustic stats)
     and compute lag-swept lip-voice synchronization consistency.
     """
-    tmp_wav = tempfile.mktemp(suffix=".wav")
+    tmp_fd, tmp_wav = tempfile.mkstemp(suffix=".wav")
+    os.close(tmp_fd)
     try:
         extracted = _extract_wav(video_path, tmp_wav)
         if not extracted:
@@ -129,31 +130,48 @@ def analyze_audio_and_sync(
         chunks = np.array_split(np.abs(y), min(100, len(y)))
         waveform = [round(float(np.mean(c)), 4) for c in chunks]
 
-        # Acoustic & Wav2Vec2 Voice Deepfake detection
+        # Require modulated speech energy before running Wav2Vec2 / lip-sync so quiet hums aren't flagged as fake speech
         rms = librosa.feature.rms(y=y)[0]
         flatness = librosa.feature.spectral_flatness(y=y)[0]
         flatness_mean = float(np.mean(flatness))
+        rms_peak = float(np.max(rms)) if len(rms) else 0.0
+        rms_dynamic = float(np.percentile(rms, 90) - np.percentile(rms, 10)) if len(rms) else 0.0
+        has_speech_energy = rms_peak > 0.015 and rms_dynamic > 0.005
+
+        if not has_speech_energy:
+            return {
+                "available": False,
+                "reason": "No active speech detected (silent or low-energy ambient track)",
+                "duration_seconds": round(duration, 2),
+                "sample_rate": sr,
+                "audio_anomaly_score": None,
+                "voice_deepfake_score": None,
+                "lip_sync_score": None,
+                "waveform": waveform,
+                "desync_segments": [],
+            }
+
         voice_fake_score = _predict_voice_deepfake(y, sr)
 
         # Prefer RTMW geometric lip-aperture delta (MAR velocity) when available; fallback to mouth pixel motion
         sync_signal: Optional[np.ndarray] = None
         sync_source = "mouth_roi_flow"
         if lip_mar_series and sum(1 for v in lip_mar_series if v is not None) >= 5:
-            filled = []
-            last_v = 0.0
-            for v in lip_mar_series:
-                if v is not None:
-                    last_v = float(v)
-                filled.append(last_v)
-            mar_arr = np.array(filled, dtype=np.float32)
-            # Combine absolute lip opening + opening velocity
+            valid_idx = np.array([i for i, v in enumerate(lip_mar_series) if v is not None], dtype=np.float32)
+            valid_vals = np.array([float(lip_mar_series[int(i)]) for i in valid_idx], dtype=np.float32)
+            # Linearly interpolate across non-detected or pose-sampled frames instead of step-holding 0.0
+            mar_arr = np.interp(
+                np.arange(len(lip_mar_series), dtype=np.float32),
+                valid_idx,
+                valid_vals,
+            ).astype(np.float32)
             mar_vel = np.abs(np.diff(mar_arr, prepend=mar_arr[0]))
             sync_signal = 0.5 * (mar_arr - np.min(mar_arr)) + 0.5 * mar_vel
             sync_source = "RTMW_20pt_lip_landmarks"
         elif mouth_motion_scores and len(mouth_motion_scores) >= 4:
             sync_signal = np.array(mouth_motion_scores, dtype=np.float32)
 
-        lip_sync_score = 0.85
+        lip_sync_score = None
         best_lag_frames = 0
         desync_segments = []
 
@@ -165,7 +183,7 @@ def analyze_audio_and_sync(
                 rms,
             )
 
-            # Zero-lag & small-lag cross-correlation sweep (-3 .. +3 frames)
+            lip_sync_score = 0.85
             best_corr = -1.0
             max_lag = min(3, n // 3)
             if np.std(rms_resampled) > 1e-5 and np.std(sync_signal) > 1e-5:
@@ -182,33 +200,35 @@ def analyze_audio_and_sync(
                             best_corr = c
                             best_lag_frames = lag
                 zero_corr = float(np.corrcoef(rms_resampled, sync_signal)[0, 1])
-                # Penalize large lag offset + low zero-lag correlation
                 lag_penalty = min(abs(best_lag_frames) * 0.08, 0.25)
                 lip_sync_score = float(np.clip(((zero_corr + 1.0) / 2.0) - lag_penalty, 0.05, 0.98))
 
-            # Flag desync timestamps (loud speech with frozen lips, or active lips during silence)
             rms_norm = rms_resampled / (np.max(rms_resampled) + 1e-6)
             m_norm = sync_signal / (np.max(sync_signal) + 1e-6)
             for idx in range(n):
-                if abs(float(rms_norm[idx] - m_norm[idx])) > 0.55:
+                if rms_norm[idx] > 0.25 and abs(float(rms_norm[idx] - m_norm[idx])) > 0.55:
                     t_sec = round((idx / max(n - 1, 1)) * duration, 2)
                     desync_segments.append({"frame_idx": idx + 1, "time_sec": t_sec})
 
         # Combine Wav2Vec2 synthetic-voice probability + lip-sync mismatch
-        desync_risk = 1.0 - lip_sync_score
-        if voice_fake_score is not None:
+        desync_risk = (1.0 - lip_sync_score) if lip_sync_score is not None else None
+        if voice_fake_score is not None and desync_risk is not None:
             audio_anomaly = float(np.clip(0.65 * voice_fake_score + 0.35 * desync_risk, 0.02, 0.99))
-        else:
+        elif voice_fake_score is not None:
+            audio_anomaly = float(np.clip(voice_fake_score, 0.02, 0.99))
+        elif desync_risk is not None:
             audio_anomaly = float(np.clip(0.75 * desync_risk + 0.25 * min(flatness_mean * 3.0, 1.0), 0.05, 0.95))
+        else:
+            audio_anomaly = None
 
         return {
-            "available": True,
+            "available": audio_anomaly is not None,
             "duration_seconds": round(duration, 2),
             "sample_rate": sr,
             "audio_model": _AUDIO_MODEL_ID if voice_fake_score is not None else "Acoustic + Lip-Sync",
             "voice_deepfake_score": voice_fake_score,
-            "audio_anomaly_score": round(audio_anomaly, 4),
-            "lip_sync_score": round(lip_sync_score, 4),
+            "audio_anomaly_score": round(audio_anomaly, 4) if audio_anomaly is not None else None,
+            "lip_sync_score": round(lip_sync_score, 4) if lip_sync_score is not None else None,
             "lip_sync_source": sync_source,
             "best_lag_ms": round((best_lag_frames / max(fps, 1.0)) * 1000.0, 1),
             "spectral_flatness": round(flatness_mean, 4),

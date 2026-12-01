@@ -6,8 +6,13 @@ aligned with the PoseTrust report schema & SHA-256 chain of custody.
 
 import hashlib
 import json
-from datetime import datetime
+from datetime import datetime, timezone
 from fpdf import FPDF
+
+
+def _pdf_safe(text: str) -> str:
+    """Ensure strings are safe for built-in Latin-1 PDF fonts without crashing."""
+    return str(text).encode("latin-1", errors="replace").decode("latin-1")
 
 
 class ForensicPDF(FPDF):
@@ -67,12 +72,12 @@ def generate_pdf_report(results: dict, output_path: str = None) -> bytes:
     pdf.line(10, pdf.get_y(), 200, pdf.get_y())
     pdf.ln(3)
 
-    evidence_id = str(results.get("evidence_id", "PT-UNKNOWN"))
-    file_name = str(results.get("file_name", "Unknown"))
+    evidence_id = _pdf_safe(results.get("evidence_id", "PT-UNKNOWN"))
+    file_name = _pdf_safe(results.get("file_name", "Unknown"))
     file_size = f"{results.get('file_size_mb', 0)} MB"
-    media_type = str(results.get("media_type", "video")).upper()
-    timestamp = str(results.get("analysis_timestamp", datetime.utcnow().isoformat()))[:19]
-    file_hash = str(results.get("file_hash", "N/A"))
+    media_type = _pdf_safe(str(results.get("media_type", "video")).upper())
+    timestamp = _pdf_safe(str(results.get("analysis_timestamp", datetime.now(timezone.utc).isoformat()))[:19])
+    file_hash = _pdf_safe(results.get("file_hash", "N/A"))
     dup_status = "DUPLICATE SUBMISSION" if results.get("is_duplicate") else "NEW EVIDENCE"
 
     metadata_rows = [
@@ -89,7 +94,7 @@ def generate_pdf_report(results: dict, output_path: str = None) -> bytes:
         pdf.set_text_color(51, 65, 85)
         pdf.cell(52, 6, label)
         pdf.set_font("Courier" if "Hash" in label or "ID" in label else "Helvetica", "", 8 if "Hash" in label else 9)
-        pdf.cell(138, 6, val, new_x="LMARGIN", new_y="NEXT")
+        pdf.multi_cell(138, 6, val, new_x="LMARGIN", new_y="NEXT")
 
     pdf.ln(5)
 
@@ -149,7 +154,7 @@ def generate_pdf_report(results: dict, output_path: str = None) -> bytes:
         ("  - Lip-Voice Sync Score", _fmt_pct(audio.get("lip_sync_score"))),
         ("Frames Analyzed / Suspicious", f"{results.get('frames_analyzed', 0)} / {results.get('fake_frame_count', 0)}"),
         ("Facial Instances Detected", str(results.get("faces_detected", 0))),
-        ("Pose Backend & Keypoint Coverage", f"{pose.get('backend', 'N/A')} ({cov.get('coverage_percent', 'N/A')}%)"),
+        ("Pose Backend & Keypoint Coverage", _pdf_safe(f"{pose.get('backend', 'N/A')} ({cov.get('coverage_percent', 'N/A')}%)")),
     ]
 
     for label, val in rows:

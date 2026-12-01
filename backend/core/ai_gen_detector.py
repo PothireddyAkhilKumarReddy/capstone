@@ -1,39 +1,30 @@
 """
 PoseTrust — AI-Generated / Diffusion Media Detector
-Uses umm-maybe/AI-image-detector (benchmarked against real phone & Gemini photos)
-evaluating both full frame and detected face crop for high separation.
+Uses buildborderless/CommunityForensics-DeepfakeDet-ViT (CVPR 2025, trained across 4,803 generators)
+on unmodified full-resolution frames/images (>= 192px) to separate Gemini/Midjourney portraits
+from real phone photos with minimal false positives.
 """
 
 from typing import Optional
 import numpy as np
 from PIL import Image
+import torch
 
-_ai_pipe = None
-_MODEL_ID = "umm-maybe/AI-image-detector"
-
-
-def _get_pipeline():
-    global _ai_pipe
-    if _ai_pipe is not None:
-        return _ai_pipe
-    from transformers import pipeline
-
-    _ai_pipe = pipeline("image-classification", model=_MODEL_ID, device=-1)
-    return _ai_pipe
+_cf_processor = None
+_cf_model = None
+_MODEL_ID = "buildborderless/CommunityForensics-DeepfakeDet-ViT"
 
 
-def _score_pil(pil_img: Image.Image) -> Optional[float]:
-    clf = _get_pipeline()
-    preds = clf(pil_img)
-    for p in preds:
-        lbl = str(p.get("label", "")).lower()
-        if "artificial" in lbl or "ai" in lbl or "fake" in lbl:
-            return float(p["score"])
-    for p in preds:
-        lbl = str(p.get("label", "")).lower()
-        if "human" in lbl or "real" in lbl:
-            return float(1.0 - p["score"])
-    return None
+def _get_model():
+    global _cf_processor, _cf_model
+    if _cf_model is not None and _cf_processor is not None:
+        return _cf_processor, _cf_model
+    from transformers import AutoImageProcessor, AutoModelForImageClassification
+
+    _cf_processor = AutoImageProcessor.from_pretrained(_MODEL_ID)
+    _cf_model = AutoModelForImageClassification.from_pretrained(_MODEL_ID)
+    _cf_model.eval()
+    return _cf_processor, _cf_model
 
 
 def predict_ai_generated_rgb(
@@ -42,18 +33,27 @@ def predict_ai_generated_rgb(
 ) -> Optional[float]:
     """
     Predict probability [0.0 .. 1.0] that an image/frame is AI-generated.
-    Weights face-crop score higher when available so plain studio backgrounds
-    don't dilute or bias the detector.
+    Evaluates ONLY the unmodified full frame (>= 192px min side) because resized
+    sub-crops introduce bilinear resampling artifacts that trigger false positives.
     """
+    if img_rgb is None or img_rgb.size == 0:
+        return None
+    h, w = img_rgb.shape[:2]
+    if min(h, w) < 192:
+        return None
+
     try:
-        full_score = _score_pil(Image.fromarray(img_rgb))
-        if full_score is None:
-            return None
-        if face_rgb is not None and face_rgb.size > 0:
-            face_score = _score_pil(Image.fromarray(face_rgb))
-            if face_score is not None:
-                return round(0.35 * full_score + 0.65 * face_score, 4)
-        return round(full_score, 4)
+        proc, model = _get_model()
+        pil_img = Image.fromarray(img_rgb)
+        inputs = proc(images=pil_img, return_tensors="pt")
+        with torch.no_grad():
+            logits = model(**inputs).logits
+            if logits.shape[-1] == 1:
+                prob = float(torch.sigmoid(logits).squeeze().item())
+            else:
+                probs = torch.softmax(logits, dim=-1).squeeze().tolist()
+                prob = float(probs[1] if len(probs) > 1 else probs[0])
+        return round(prob, 4)
     except Exception as e:
         print(f"[PoseTrust] AI-image diffusion check skipped: {e}")
         return None
