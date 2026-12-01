@@ -99,27 +99,28 @@ def get_device():
 
 
 def predict_face(face_rgb: np.ndarray) -> float:
-    """
-    Predict deepfake probability for a single face crop.
+    """Predict deepfake probability for a single face crop."""
+    return predict_faces_batch([face_rgb])[0]
 
-    Args:
-        face_rgb: RGB numpy array, 224x224
 
-    Returns:
-        Fake probability (0.0 = real, 1.0 = fake)
+def predict_faces_batch(faces_rgb: list) -> list:
     """
+    Predict deepfake probabilities for a batch of face crops in one forward pass.
+    Much faster for full-video zero-skip scanning.
+    """
+    if not faces_rgb:
+        return []
     model = load_model()
     device = get_device()
 
-    # Preprocess
-    face_tensor = preprocess_face(face_rgb)
-    face_tensor = face_tensor.unsqueeze(0).to(device)
-
+    tensors = torch.stack([preprocess_face(f) for f in faces_rgb]).to(device)
     with torch.no_grad():
-        logit = model(face_tensor)
-        prob = torch.sigmoid(logit).item()
+        logits = model(tensors)
+        probs = torch.sigmoid(logits).squeeze(-1).cpu().tolist()
 
-    return prob
+    if isinstance(probs, float):
+        return [probs]
+    return [float(p) for p in probs]
 
 
 def preprocess_face(face_rgb: np.ndarray) -> torch.Tensor:

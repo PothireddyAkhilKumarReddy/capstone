@@ -1,47 +1,73 @@
-# 🛡️ PoseTrust — Deepfake Detection Platform
+# 🛡️ PoseTrust — Explainable Multimodal Deepfake Forensics
 
-**Explainable Audio-Visual Deepfake Detection Using Whole-Body Pose Dynamics for Forensic Video Authentication**
+**Explainable Audio-Visual Deepfake Detection Using Whole-Body Pose Dynamics for Forensic Video Authentication**  
+*KL University · Department of CSE · Batch B-105 (`KLCAP-2026-CYBER-05`)*
 
-## Quick Start
+---
+
+## Architecture Overview
+
+PoseTrust separates its **Python FastAPI ML Backend** (`backend/`) from its **6-Page Forensic Web UI** (`frontend/`):
+
+- **Visual Stream:** MTCNN/OpenCV face detection + fine-tuned **EfficientNet-B0** (face-swaps) + **AI-Image Diffusion Detector** (AI portraits) + **Grad-CAM** attribution heatmaps
+- **Spectral Stream:** **128×128 Hann-windowed 2D FFT** (`312-dim` descriptors + spectrum heatmap) + optional **ViT-B/16** (`768-dim` spatial embeddings)
+- **Whole-Body Pose Stream:** **RTMW / RTMLib (`133-keypoint`)** landmark extraction + **Temporal Pose Dynamics** (jitter, frozen limbs, head-shoulder sync) + interactive **HTML5 Canvas skeleton player**
+- **Audio & Lip-Sync Stream:** **Wav2Vec2** voice-clone detection + lag-swept **RTMW 20-point Lip-Aperture (MAR)** vs speech energy sync
+- **Forensics & Custody:** **SHA-256** evidence hashing, duplicate detection, SQLite registry, side-by-side comparison, and **PDF forensic reports**
+
+📖 See [ARCHITECTURE_AND_MODELS.md](ARCHITECTURE_AND_MODELS.md) for a detailed explanation of every model and how SHA-256 works.
+
+---
+
+## Quick Start (Local)
 
 ### 1. Install Dependencies
-```bash
-pip install -r requirements.txt
+```powershell
+pip install -r backend/requirements.txt
 ```
 
-### 2. Add Trained Model
-Place `efficientnet_deepfake.pth` in `backend/models/`.
+### 2. Place Trained Weights
+Ensure `efficientnet_deepfake.pth` is in `backend/models/`.  
+*(To retrain for 10 epochs on Celeb-DF v2, use `training/train_colab.ipynb` in Google Colab.)*
 
-### 3. Run the App
-```bash
-cd frontend
-streamlit run app.py
+### 3. Run the Server
+```powershell
+cd backend
+python -m uvicorn main:app
+```
+Open **http://127.0.0.1:8000** in your browser.
+
+### 4. Share With Team via ngrok (Optional)
+In a second terminal from the root folder:
+```powershell
+python share_ngrok.py
 ```
 
-The app will open at `http://localhost:8501`.
-
-## Features
-- 📸 **Image & Video** upload and analysis
-- 🧠 **EfficientNet-B0** deepfake classification
-- 🔥 **GradCAM** explainability heatmaps
-- 📈 **Frame-by-frame** timeline analysis for videos
-- 🔒 **SHA-256** chain-of-custody hashing
-- 📄 **Forensic report** download (JSON/PDF)
-- 🎨 **Professional dark theme** UI
+---
 
 ## Project Structure
+
 ```
 capstone/
-├── frontend/           # Streamlit web application
-│   ├── app.py          # Main page
-│   ├── pages/          # Multi-page app
-│   └── demo_mode.py    # Demo mode (no model needed)
-├── backend/            # ML pipeline
-│   ├── core/           # Detection modules
-│   └── models/         # Trained model weights
-├── dd/                 # Reference materials
-└── requirements.txt    # All dependencies
+├── backend/                     # FastAPI REST API + Multimodal ML Engine + SQLite
+│   ├── main.py                  # App entry point, CORS, static mounts
+│   ├── db/database.py           # SQLite registry, duplicate checks, jobs, results
+│   ├── routes/                  # /api/evidence, /api/analyze, /api/history, /api/report
+│   ├── core/                    # ML models (EfficientNet, AI-Gen, FFT, ViT, RTMW Pose, Wav2Vec2, Grad-CAM)
+│   ├── models/                  # Trained .pth weights
+│   ├── Dockerfile & render.yaml # Cloud backend deployment
+│   └── requirements.txt
+├── frontend/                    # Separated 6-Page Web Application
+│   ├── index.html               # Command Center
+│   ├── analyze.html             # Evidence Intake & Zero-Skip Pipeline
+│   ├── results.html             # Forensic Investigation Dashboard
+│   ├── history.html             # Evidence Registry & Compare
+│   ├── benchmarks.html          # Report Metrics & Leakage Audit Charts
+│   ├── about.html               # Objectives O1-O5 & Team Credits
+│   ├── css/styles.css           # Theme variables & styling
+│   ├── js/                      # API client, Canvas skeleton, Chart.js controllers
+│   └── vercel.json              # Vercel static deployment config
+├── training/train_colab.ipynb   # Google Colab training notebook
+├── ARCHITECTURE_AND_MODELS.md   # Full guide to every model & SHA-256
+└── share_ngrok.py               # Public URL tunneling helper
 ```
-
-## Team
-KL University, Department of CSE — Capstone Project 2026

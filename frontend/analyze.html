@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Evidence Intake | PoseTrust</title>
+  <link rel="stylesheet" href="css/styles.css" />
+</head>
+<body>
+  <div id="navbar-mount"></div>
+
+  <main class="container">
+    <div style="margin-bottom: 1.5rem;">
+      <h1 style="font-size: 1.85rem;">🔍 Evidence Intake &amp; Multimodal Pipeline</h1>
+      <p style="color: var(--text-secondary); margin: 0;">
+        Upload an image or video. PoseTrust computes SHA-256 integrity, checks for duplicate submissions, and runs multimodal analysis.
+      </p>
+    </div>
+
+    <div class="grid-2" style="align-items: start;">
+      <!-- Left: Dropzone & Registered Evidence Preview -->
+      <div style="display:flex; flex-direction:column; gap:1.25rem;">
+        <div id="dropzone" class="dropzone">
+          <input id="file-input" type="file" accept=".jpg,.jpeg,.png,.bmp,.webp,.mp4,.avi,.mov,.mkv,.webm" hidden />
+          <div style="font-size: 2.5rem; margin-bottom: 0.5rem;">📁</div>
+          <h3 style="margin-bottom: 0.35rem;">Drag &amp; Drop Video or Image Here</h3>
+          <p style="color: var(--text-secondary); font-size: 0.86rem; margin: 0;">
+            Or click to browse · Supports MP4, AVI, MOV, MKV, WEBM, JPG, PNG
+          </p>
+        </div>
+
+        <div id="evidence-card" class="card" style="display:none;">
+          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:0.85rem;">
+            <span class="mono badge badge-info" id="ev-id">PT-...</span>
+            <span id="ev-dup-badge"></span>
+          </div>
+
+          <div id="media-preview" style="margin-bottom:1rem; border-radius:10px; overflow:hidden; background:#05070c;"></div>
+
+          <div class="grid-2" style="gap:0.75rem; margin-bottom:0.85rem;">
+            <div>
+              <div class="kpi-label">Filename</div>
+              <div id="ev-name" style="font-weight:600; font-size:0.9rem; word-break:break-word;"></div>
+            </div>
+            <div>
+              <div class="kpi-label">Type &amp; Size</div>
+              <div id="ev-meta" style="font-weight:600; font-size:0.9rem;"></div>
+            </div>
+          </div>
+
+          <div class="kpi-label" style="margin-bottom:0.3rem;">SHA-256 Evidence Hash</div>
+          <div id="ev-hash" class="hash-box"></div>
+        </div>
+      </div>
+
+      <!-- Right: Configuration & Live Pipeline Progress -->
+      <div style="display:flex; flex-direction:column; gap:1.25rem;">
+        <div class="card">
+          <h3 style="margin-bottom: 1rem;">⚙️ Analysis Configuration</h3>
+
+          <div style="margin-bottom: 1rem;">
+            <label for="opt-mode" style="display:block; font-size:0.86rem; color:var(--text-secondary); margin-bottom:0.4rem;">
+              Video Frame Sampling Strategy
+            </label>
+            <select id="opt-mode" style="width:100%; padding:0.6rem 0.75rem; border-radius:8px; background:var(--bg-elevated); color:var(--text-primary); border:1px solid var(--border-subtle); font-size:0.88rem;">
+              <option value="all" selected>Full Scan — Every Frame, Zero Skip (Recommended)</option>
+              <option value="auto">Auto — Adaptive Fast Preview</option>
+              <option value="fps">By Sampling Rate (Frames / Second)</option>
+              <option value="fixed">Fixed Frame Count</option>
+            </select>
+            <p id="sampling-hint" style="font-size:0.78rem; color:var(--text-muted); margin:0.4rem 0 0;">
+              Inspects 100% of frames sequentially at any video length or FPS so brief manipulations are never missed.
+            </p>
+          </div>
+
+          <div id="fps-control" style="display:none; margin-bottom: 1rem;">
+            <div style="display:flex; justify-content:space-between; font-size:0.86rem; margin-bottom:0.35rem;">
+              <span>Target Sampling Rate</span>
+              <span class="mono" id="fps-label">2 FPS</span>
+            </div>
+            <input id="opt-fps" type="range" min="0.5" max="5" step="0.5" value="2" style="width:100%; accent-color: var(--accent-indigo);" />
+          </div>
+
+          <div id="fixed-control" style="display:none; margin-bottom: 1rem;">
+            <div style="display:flex; justify-content:space-between; font-size:0.86rem; margin-bottom:0.35rem;">
+              <span>Fixed Sampled Frames</span>
+              <span class="mono" id="frames-label">16</span>
+            </div>
+            <input id="opt-frames" type="range" min="8" max="120" step="4" value="16" style="width:100%; accent-color: var(--accent-indigo);" />
+          </div>
+
+          <details style="margin-bottom:1.25rem; border:1px solid var(--border-subtle); border-radius:10px; padding:0.75rem 0.9rem; background:rgba(255,255,255,0.02);">
+            <summary style="cursor:pointer; font-size:0.88rem; font-weight:600; color:var(--text-secondary);">
+              Pipeline Modules (All Enabled by Default)
+            </summary>
+            <div style="display:flex; flex-direction:column; gap:0.6rem; font-size:0.88rem; margin-top:0.85rem;">
+              <label style="display:flex; align-items:center; gap:0.6rem; cursor:pointer;">
+                <input type="checkbox" checked disabled />
+                <span><strong>Visual Classifier</strong> (YuNet/MTCNN + EfficientNet-B0)</span>
+              </label>
+              <label style="display:flex; align-items:center; gap:0.6rem; cursor:pointer;">
+                <input id="opt-aigen" type="checkbox" checked />
+                <span><strong>AI-Diffusion Detector</strong> (Gemini / Midjourney / SDXL)</span>
+              </label>
+              <label style="display:flex; align-items:center; gap:0.6rem; cursor:pointer;">
+                <input id="opt-gradcam" type="checkbox" checked />
+                <span><strong>Grad-CAM</strong> Visual Explainability Heatmaps</span>
+              </label>
+              <label style="display:flex; align-items:center; gap:0.6rem; cursor:pointer;">
+                <input id="opt-fft" type="checkbox" checked />
+                <span><strong>2D FFT Spectral Analysis</strong> (128×128 Hann, 312-dim)</span>
+              </label>
+              <label style="display:flex; align-items:center; gap:0.6rem; cursor:pointer;">
+                <input id="opt-pose" type="checkbox" checked />
+                <span><strong>Whole-Body Pose Dynamics</strong> (RTMW / MediaPipe + Temporal)</span>
+              </label>
+              <label style="display:flex; align-items:center; gap:0.6rem; cursor:pointer;">
+                <input id="opt-audio" type="checkbox" checked />
+                <span><strong>Audio &amp; Lip-Voice Sync</strong> (Videos only)</span>
+              </label>
+              <label style="display:flex; align-items:center; gap:0.6rem; cursor:pointer;">
+                <input id="opt-vit" type="checkbox" />
+                <span><strong>ViT-B/16 Spatial Features</strong> (768-dim, slower on CPU)</span>
+              </label>
+            </div>
+          </details>
+
+          <button id="run-btn" class="btn btn-primary" style="width:100%;" disabled>
+            🚀 Run Forensic Analysis
+          </button>
+          <p id="error-box" style="color:var(--status-fake); font-size:0.85rem; margin-top:0.75rem; display:none;"></p>
+        </div>
+
+        <div id="progress-card" class="card" style="display:none;">
+          <div style="display:flex; justify-content:space-between; align-items:center;">
+            <h3 style="margin:0;">⚡ Live Pipeline Status</h3>
+            <span id="pct-label" class="mono" style="color:var(--accent-cyan); font-weight:700;">0%</span>
+          </div>
+          <div class="progress-bar-wrap">
+            <div id="progress-fill" class="progress-bar-fill"></div>
+          </div>
+          <p id="progress-msg" style="font-size:0.86rem; color:var(--text-secondary); margin:0 0 1rem;"></p>
+
+          <div class="stage-list" id="stage-list">
+            <div class="stage-item" data-stage="frame_extraction"><span>🎞️</span><span>1. Frame Extraction &amp; Metadata</span></div>
+            <div class="stage-item" data-stage="visual_analysis"><span>🧠</span><span>2. EfficientNet-B0, FFT &amp; Grad-CAM</span></div>
+            <div class="stage-item" data-stage="pose_estimation"><span>🦴</span><span>3. Whole-Body Pose &amp; Temporal Dynamics</span></div>
+            <div class="stage-item" data-stage="audio_sync"><span>🔊</span><span>4. Audio &amp; Lip-Voice Sync</span></div>
+            <div class="stage-item" data-stage="multimodal_fusion"><span>🔗</span><span>5. Cross-Modal Fusion &amp; Custody</span></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <div id="footer-mount"></div>
+
+  <script src="js/config.js"></script>
+  <script src="js/api.js"></script>
+  <script src="js/layout.js"></script>
+  <script src="js/analyze.js"></script>
+</body>
+</html>

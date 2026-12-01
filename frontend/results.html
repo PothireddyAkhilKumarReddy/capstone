@@ -1,0 +1,150 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Forensic Results | PoseTrust</title>
+  <link rel="stylesheet" href="css/styles.css" />
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+</head>
+<body>
+  <div id="navbar-mount"></div>
+
+  <main class="container">
+    <div id="empty-state" class="card" style="display:none; text-align:center; padding:3rem;">
+      <h2>No Investigation Selected</h2>
+      <p style="color:var(--text-secondary);">Upload a video or image on the Analyze page or select a record from History.</p>
+      <a href="analyze.html" class="btn btn-primary">🔍 Go to Analyze</a>
+    </div>
+
+    <div id="dashboard" style="display:none;">
+      <!-- Top Header -->
+      <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:1rem; margin-bottom:1.25rem;">
+        <div>
+          <div style="display:flex; align-items:center; gap:0.65rem; flex-wrap:wrap;">
+            <span class="mono badge badge-info" id="res-id"></span>
+            <span id="res-dup"></span>
+          </div>
+          <h1 id="res-title" style="font-size:1.65rem; margin-top:0.4rem;">Forensic Investigation Report</h1>
+        </div>
+        <div style="display:flex; gap:0.65rem; flex-wrap:wrap;">
+          <a id="btn-pdf" class="btn btn-primary" target="_blank">📄 Download Forensic PDF</a>
+          <a id="btn-json" class="btn btn-secondary" target="_blank">💾 Export JSON</a>
+          <a href="analyze.html" class="btn btn-secondary">🔍 New Analysis</a>
+        </div>
+      </div>
+
+      <!-- Verdict Banner -->
+      <div id="verdict-banner" class="verdict-banner" style="margin-bottom:1.25rem;">
+        <div>
+          <div class="kpi-label" style="color:rgba(255,255,255,0.75);">Investigation Outcome</div>
+          <h2 id="verdict-text" style="font-size:1.8rem; margin:0.2rem 0;"></h2>
+          <p id="verdict-sub" style="margin:0; font-size:0.9rem; color:rgba(255,255,255,0.85);"></p>
+        </div>
+        <div style="text-align:right;">
+          <div class="kpi-label" style="color:rgba(255,255,255,0.75);">Fused Manipulation Score</div>
+          <div id="verdict-score" class="mono" style="font-size:2.3rem; font-weight:800;"></div>
+        </div>
+      </div>
+
+      <!-- 5 KPI Cards -->
+      <div class="grid-5" style="margin-bottom:1.5rem;">
+        <div class="kpi-card">
+          <div class="kpi-value" id="kpi-visual">—</div>
+          <div class="kpi-label">Visual (EffNet-B0)</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-value" id="kpi-spectral">—</div>
+          <div class="kpi-label">Spectral (2D FFT)</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-value" id="kpi-pose">—</div>
+          <div class="kpi-label">Pose Dynamics</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-value" id="kpi-audio">—</div>
+          <div class="kpi-label">Audio &amp; Lip-Sync</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-value" id="kpi-faces">—</div>
+          <div class="kpi-label">Faces / Frames</div>
+        </div>
+      </div>
+
+      <!-- Timeline & Modality Radar -->
+      <div class="grid-2" style="margin-bottom:1.5rem;">
+        <div class="card">
+          <h3 style="margin-bottom:0.85rem;">📈 Frame-by-Frame Manipulation Timeline</h3>
+          <canvas id="timeline-chart" height="200"></canvas>
+        </div>
+        <div class="card">
+          <h3 style="margin-bottom:0.85rem;">🕸️ Multimodal Evidence Radar</h3>
+          <canvas id="radar-chart" height="200"></canvas>
+        </div>
+      </div>
+
+      <!-- Deep-Dive Forensic Tabs -->
+      <div class="card">
+        <div class="tabs">
+          <button class="tab-btn active" data-tab="tab-visual">🔥 Visual &amp; Grad-CAM</button>
+          <button class="tab-btn" data-tab="tab-fft">🌊 2D FFT Spectrum</button>
+          <button class="tab-btn" data-tab="tab-pose">🦴 Whole-Body Pose</button>
+          <button class="tab-btn" data-tab="tab-audio">🔊 Audio &amp; Lip-Sync</button>
+          <button class="tab-btn" data-tab="tab-custody">🔒 Chain of Custody</button>
+        </div>
+
+        <div id="tab-visual" class="tab-panel active">
+          <p style="color:var(--text-secondary); font-size:0.9rem; margin-top:0;">
+            Detected facial crops alongside Grad-CAM activation heatmaps highlighting regions influencing EfficientNet-B0.
+          </p>
+          <div id="visual-grid" class="artifact-grid"></div>
+        </div>
+
+        <div id="tab-fft" class="tab-panel">
+          <p style="color:var(--text-secondary); font-size:0.9rem; margin-top:0;">
+            128×128 Hann-windowed 2D FFT logarithmic magnitude spectra and frequency-band energy composition (312-dim).
+          </p>
+          <div class="grid-2">
+            <div id="fft-grid" class="artifact-grid"></div>
+            <div>
+              <canvas id="fft-chart" height="220"></canvas>
+            </div>
+          </div>
+        </div>
+
+        <div id="tab-pose" class="tab-panel">
+          <div class="grid-2" style="align-items:start;">
+            <div>
+              <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:0.75rem;">
+                <h4 style="margin:0;">Interactive Skeleton Visualizer</h4>
+                <div style="display:flex; gap:0.5rem; align-items:center;">
+                  <button id="pose-play" class="btn btn-secondary" style="padding:0.3rem 0.7rem; font-size:0.78rem;">▶ Play</button>
+                  <span id="pose-frame-label" class="mono" style="font-size:0.78rem; color:var(--text-secondary);">Frame 1</span>
+                </div>
+              </div>
+              <canvas id="skeleton-canvas" class="skeleton-canvas" width="480" height="360"></canvas>
+            </div>
+            <div id="pose-metrics"></div>
+          </div>
+        </div>
+
+        <div id="tab-audio" class="tab-panel">
+          <div id="audio-content"></div>
+          <canvas id="audio-chart" height="160" style="margin-top:1rem;"></canvas>
+        </div>
+
+        <div id="tab-custody" class="tab-panel">
+          <div id="custody-content"></div>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <div id="footer-mount"></div>
+
+  <script src="js/config.js"></script>
+  <script src="js/api.js"></script>
+  <script src="js/layout.js"></script>
+  <script src="js/results.js"></script>
+</body>
+</html>

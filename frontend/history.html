@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Evidence Registry | PoseTrust</title>
+  <link rel="stylesheet" href="css/styles.css" />
+</head>
+<body>
+  <div id="navbar-mount"></div>
+
+  <main class="container">
+    <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:1rem; margin-bottom:1.5rem;">
+      <div>
+        <h1 style="font-size:1.85rem;">📜 Evidence Registry &amp; History</h1>
+        <p style="color:var(--text-secondary); margin:0;">
+          Persistent SQLite registry of all submitted evidence, SHA-256 hashes, and investigation outcomes.
+        </p>
+      </div>
+      <div style="display:flex; gap:0.75rem; align-items:center;">
+        <button id="compare-btn" class="btn btn-primary" disabled>⚖️ Compare Selected (0/2)</button>
+        <a href="analyze.html" class="btn btn-secondary">🔍 New Analysis</a>
+      </div>
+    </div>
+
+    <div id="compare-panel" class="card" style="display:none; margin-bottom:1.5rem;">
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:1rem;">
+        <h3 style="margin:0;">⚖️ Side-by-Side Forensic Comparison</h3>
+        <button id="close-compare" class="btn btn-secondary" style="padding:0.35rem 0.75rem; font-size:0.8rem;">Close</button>
+      </div>
+      <div id="compare-grid" class="grid-2"></div>
+    </div>
+
+    <div class="card">
+      <div id="history-wrap" class="table-wrap">
+        <p style="color:var(--text-muted);">Loading evidence registry...</p>
+      </div>
+    </div>
+  </main>
+
+  <div id="footer-mount"></div>
+
+  <script src="js/config.js"></script>
+  <script src="js/api.js"></script>
+  <script src="js/layout.js"></script>
+  <script src="js/history.js"></script>
+</body>
+</html>

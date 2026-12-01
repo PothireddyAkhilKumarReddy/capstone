@@ -1,0 +1,9 @@
+services:
+  - type: web
+    name: posetrust-api
+    runtime: docker
+    plan: standard
+    dockerfilePath: ./Dockerfile
+    envVars:
+      - key: POSETRUST_API_ONLY
+        value: "1"

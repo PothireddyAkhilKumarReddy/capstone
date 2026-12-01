@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Model Benchmarks | PoseTrust</title>
+  <link rel="stylesheet" href="css/styles.css" />
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+</head>
+<body>
+  <div id="navbar-mount"></div>
+
+  <main class="container">
+    <div style="margin-bottom:1.5rem;">
+      <h1 style="font-size:1.85rem;">📊 Experimental Benchmarks &amp; Dataset Audit</h1>
+      <p style="color:var(--text-secondary); margin:0;">
+        Leakage-aware evaluation results on the cleaned Celeb-DF Preprocessed benchmark (55,118 images; 5,514 held-out test images).
+      </p>
+    </div>
+
+    <div class="grid-4" style="margin-bottom:1.5rem;">
+      <div class="kpi-card">
+        <div class="kpi-value">97.71%</div>
+        <div class="kpi-label">EfficientNet-B0 Accuracy</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-value">97.06%</div>
+        <div class="kpi-label">EfficientNet-B0 Macro F1</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-value">0.9962</div>
+        <div class="kpi-label">ROC-AUC Score</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-value">55,118</div>
+        <div class="kpi-label">Leakage-Free Images</div>
+      </div>
+    </div>
+
+    <div class="grid-2" style="margin-bottom:1.5rem;">
+      <div class="card">
+        <h3 style="margin-bottom:0.85rem;">Comparative Model Performance (%)</h3>
+        <canvas id="bench-chart" height="210"></canvas>
+      </div>
+      <div class="card">
+        <h3 style="margin-bottom:0.85rem;">Dataset Leakage Audit (65,381 → 55,118)</h3>
+        <canvas id="audit-chart" height="210"></canvas>
+      </div>
+    </div>
+
+    <div class="card">
+      <h3 style="margin-bottom:0.85rem;">Held-Out Test Partition Metrics (5,514 Images)</h3>
+      <div class="table-wrap">
+        <table class="forensic-table">
+          <thead>
+            <tr>
+              <th>Model / Representation</th>
+              <th>Accuracy (%)</th>
+              <th>Macro Precision (%)</th>
+              <th>Macro Recall (%)</th>
+              <th>Macro F1 (%)</th>
+              <th>ROC-AUC</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><strong>EfficientNet-B0 (Primary Baseline)</strong></td>
+              <td class="mono" style="color:var(--status-real);">97.71</td>
+              <td class="mono">97.34</td>
+              <td class="mono">96.80</td>
+              <td class="mono">97.06</td>
+              <td class="mono">0.9962</td>
+            </tr>
+            <tr>
+              <td>ViT-B/16 + 2D FFT Fusion (1,080-dim)</td>
+              <td class="mono">84.64</td>
+              <td class="mono">80.35</td>
+              <td class="mono">85.16</td>
+              <td class="mono">81.95</td>
+              <td class="mono">0.9242</td>
+            </tr>
+            <tr>
+              <td>Frozen ViT-B/16 (768-dim)</td>
+              <td class="mono">83.51</td>
+              <td class="mono">79.26</td>
+              <td class="mono">84.37</td>
+              <td class="mono">80.82</td>
+              <td class="mono">0.9187</td>
+            </tr>
+            <tr>
+              <td>2D FFT Spectral Descriptors (312-dim)</td>
+              <td class="mono">76.30</td>
+              <td class="mono">71.17</td>
+              <td class="mono">74.55</td>
+              <td class="mono">72.17</td>
+              <td class="mono">0.8092</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </main>
+
+  <div id="footer-mount"></div>
+
+  <script src="js/config.js"></script>
+  <script src="js/api.js"></script>
+  <script src="js/layout.js"></script>
+  <script>
+    document.addEventListener("DOMContentLoaded", () => {
+      initLayout("benchmarks");
+
+      new Chart(document.getElementById("bench-chart"), {
+        type: "bar",
+        data: {
+          labels: ["EfficientNet-B0", "ViT + FFT Fusion", "Frozen ViT-B/16", "2D FFT Only"],
+          datasets: [
+            { label: "Accuracy (%)", data: [97.71, 84.64, 83.51, 76.30], backgroundColor: "#6366f1", borderRadius: 6 },
+            { label: "Macro F1 (%)", data: [97.06, 81.95, 80.82, 72.17], backgroundColor: "#06b6d4", borderRadius: 6 },
+          ],
+        },
+        options: {
+          scales: {
+            y: { min: 60, max: 100, grid: { color: "rgba(148,163,184,0.1)" }, ticks: { color: "#94a3b8" } },
+            x: { grid: { display: false }, ticks: { color: "#94a3b8" } },
+          },
+          plugins: { legend: { labels: { color: "#e2e8f0" } } },
+        },
+      });
+
+      new Chart(document.getElementById("audit-chart"), {
+        type: "bar",
+        data: {
+          labels: ["Training", "Validation", "Testing"],
+          datasets: [
+            { label: "Original (65,381)", data: [45766, 13075, 6540], backgroundColor: "rgba(148,163,184,0.35)", borderRadius: 6 },
+            { label: "Cleaned Leakage-Free (55,118)", data: [38588, 11016, 5514], backgroundColor: "#10b981", borderRadius: 6 },
+          ],
+        },
+        options: {
+          scales: {
+            y: { grid: { color: "rgba(148,163,184,0.1)" }, ticks: { color: "#94a3b8" } },
+            x: { grid: { display: false }, ticks: { color: "#94a3b8" } },
+          },
+          plugins: { legend: { labels: { color: "#e2e8f0" } } },
+        },
+      });
+    });
+  </script>
+</body>
+</html>

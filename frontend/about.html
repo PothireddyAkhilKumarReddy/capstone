@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>About | PoseTrust</title>
+  <link rel="stylesheet" href="css/styles.css" />
+</head>
+<body>
+  <div id="navbar-mount"></div>
+
+  <main class="container">
+    <div style="margin-bottom:1.5rem;">
+      <span class="badge badge-info mono">KLCAP-2026-CYBER-05 · CLUSTER A</span>
+      <h1 style="font-size:1.85rem; margin-top:0.5rem;">ℹ️ About PoseTrust</h1>
+      <p style="color:var(--text-secondary); margin:0;">
+        Explainable Audio-Visual Deepfake Detection Using Whole-Body Pose Dynamics for Forensic Video Authentication
+      </p>
+    </div>
+
+    <div class="grid-2" style="margin-bottom:1.5rem;">
+      <div class="card">
+        <h3>🎯 Project Objectives (O1–O5)</h3>
+        <ul style="color:var(--text-secondary); font-size:0.9rem; padding-left:1.2rem;">
+          <li><strong>O1:</strong> Review deepfake detection methods &amp; identify multimodal research gaps.</li>
+          <li><strong>O2:</strong> Audit &amp; repartition Celeb-DF Preprocessed with zero data leakage (55,118 images).</li>
+          <li><strong>O3:</strong> Train EfficientNet-B0 binary classifier on facial images (97.71% accuracy).</li>
+          <li><strong>O4:</strong> Evaluate spatial (ViT-B/16) and frequency (2D FFT) features + Grad-CAM explainability.</li>
+          <li><strong>O5:</strong> Integrate whole-body pose dynamics &amp; audio-visual synchronization for forensic authentication.</li>
+        </ul>
+      </div>
+      <div class="card">
+        <h3>⚖️ Forensic &amp; Ethical Boundary</h3>
+        <p style="color:var(--text-secondary); font-size:0.9rem;">
+          PoseTrust is built for defensive cybersecurity research and human-led digital forensic investigation
+          aligned with SDG 16.3. Model outputs serve as investigative indicators supported by SHA-256 evidence
+          integrity and visual explanations — not standalone legal proof.
+        </p>
+      </div>
+    </div>
+
+    <div class="card">
+      <h3 style="margin-bottom:1rem;">👥 Capstone Batch B-105 · KL University CSE</h3>
+      <div class="grid-4">
+        <div class="kpi-card">
+          <div style="font-weight:700;">Akella Lakshmi Ananya</div>
+          <div class="mono" style="font-size:0.8rem; color:var(--accent-cyan);">2300030017</div>
+        </div>
+        <div class="kpi-card">
+          <div style="font-weight:700;">Pothireddy Akhil Kumar Reddy</div>
+          <div class="mono" style="font-size:0.8rem; color:var(--accent-cyan);">2300031067</div>
+        </div>
+        <div class="kpi-card">
+          <div style="font-weight:700;">Gangitla Mounika</div>
+          <div class="mono" style="font-size:0.8rem; color:var(--accent-cyan);">2300032747</div>
+        </div>
+        <div class="kpi-card">
+          <div style="font-weight:700;">Muppidi Venkata Sai Reethika</div>
+          <div class="mono" style="font-size:0.8rem; color:var(--accent-cyan);">2300032779</div>
+        </div>
+      </div>
+      <p style="margin-top:1rem; font-size:0.86rem; color:var(--text-secondary);">
+        Supervised by <strong>Dr. P. Anusha</strong>, Assistant Professor, Department of CSE, KL University.
+      </p>
+    </div>
+  </main>
+
+  <div id="footer-mount"></div>
+
+  <script src="js/config.js"></script>
+  <script src="js/api.js"></script>
+  <script src="js/layout.js"></script>
+  <script>
+    document.addEventListener("DOMContentLoaded", () => initLayout("about"));
+  </script>
+</body>
+</html>

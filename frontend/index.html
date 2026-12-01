@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>PoseTrust | Forensic Video Authentication</title>
+  <link rel="stylesheet" href="css/styles.css" />
+</head>
+<body>
+  <div id="navbar-mount"></div>
+
+  <main class="container">
+    <!-- Hero -->
+    <section style="text-align:center; padding: 2.5rem 0 2rem;">
+      <span class="badge badge-info mono" style="margin-bottom: 1rem;">
+        KLCAP-2026-CYBER-05 · BATCH B-105 · FORENSIC INTELLIGENCE
+      </span>
+      <h1 style="font-size: clamp(2.1rem, 4.5vw, 3.4rem); font-weight: 800; letter-spacing: -0.03em; line-height: 1.15;">
+        Explainable Audio-Visual Deepfake Detection<br />
+        <span style="background: var(--accent-gradient); -webkit-background-clip: text; -webkit-text-fill-color: transparent;">
+          Using Whole-Body Pose Dynamics
+        </span>
+      </h1>
+      <p style="max-width: 720px; margin: 1rem auto 2rem; color: var(--text-secondary); font-size: 1.05rem;">
+        Combines facial forgery detection, 2D FFT spectral analysis, whole-body pose dynamics,
+        and lip-voice synchronization with Grad-CAM explainability and SHA-256 chain of custody.
+      </p>
+      <div style="display:flex; gap: 0.9rem; justify-content: center; flex-wrap: wrap;">
+        <a href="analyze.html" class="btn btn-primary">🔍 Start Forensic Investigation</a>
+        <a href="benchmarks.html" class="btn btn-secondary">📊 View Model Benchmarks</a>
+      </div>
+    </section>
+
+    <!-- KPI Strip -->
+    <section class="grid-4" style="margin: 1.5rem 0 2.5rem;">
+      <div class="kpi-card">
+        <div class="kpi-value">97.71%</div>
+        <div class="kpi-label">EfficientNet-B0 Accuracy</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-value">133-KP</div>
+        <div class="kpi-label">Whole-Body Pose Landmarks</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-value">1,080-D</div>
+        <div class="kpi-label">ViT + 2D FFT Fusion Vector</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-value">SHA-256</div>
+        <div class="kpi-label">Cryptographic Custody</div>
+      </div>
+    </section>
+
+    <!-- 4-Stream Pipeline -->
+    <section style="margin-bottom: 2.5rem;">
+      <h2 style="font-size: 1.25rem; margin-bottom: 1rem;">Multimodal Forensic Architecture</h2>
+      <div class="grid-4">
+        <div class="card card-hover">
+          <div style="font-size: 1.6rem; margin-bottom: 0.5rem;">🎥</div>
+          <h3 style="font-size: 1rem;">1. Visual Stream</h3>
+          <p style="font-size: 0.86rem; color: var(--text-secondary); margin: 0;">
+            YuNet / MTCNN face extraction paired with fine-tuned EfficientNet-B0 and Grad-CAM heatmaps.
+          </p>
+        </div>
+        <div class="card card-hover">
+          <div style="font-size: 1.6rem; margin-bottom: 0.5rem;">🌊</div>
+          <h3 style="font-size: 1rem;">2. Spectral Stream</h3>
+          <p style="font-size: 0.86rem; color: var(--text-secondary); margin: 0;">
+            128×128 Hann-windowed 2D FFT extracting 312-dim radial, angular &amp; band energy descriptors.
+          </p>
+        </div>
+        <div class="card card-hover">
+          <div style="font-size: 1.6rem; margin-bottom: 0.5rem;">🦴</div>
+          <h3 style="font-size: 1rem;">3. Pose Dynamics</h3>
+          <p style="font-size: 0.86rem; color: var(--text-secondary); margin: 0;">
+            Whole-body keypoint tracking (RTMW / MediaPipe) flagging joint jitter, frozen limbs &amp; head-torso desync.
+          </p>
+        </div>
+        <div class="card card-hover">
+          <div style="font-size: 1.6rem; margin-bottom: 0.5rem;">🔊</div>
+          <h3 style="font-size: 1rem;">4. Audio &amp; Lip-Sync</h3>
+          <p style="font-size: 0.86rem; color: var(--text-secondary); margin: 0;">
+            Speech spectral analysis correlated against frame-level mouth motion to detect audio-visual desync.
+          </p>
+        </div>
+      </div>
+    </section>
+
+    <!-- Recent Investigations -->
+    <section class="card">
+      <div style="display:flex; justify-content: space-between; align-items: center; margin-bottom: 1rem;">
+        <h2 style="font-size: 1.15rem; margin: 0;">Recent Registered Evidence</h2>
+        <a href="history.html" class="btn btn-secondary" style="padding: 0.4rem 0.85rem; font-size: 0.82rem;">View All →</a>
+      </div>
+      <div id="recent-list" class="table-wrap">
+        <p style="color: var(--text-muted); font-size: 0.9rem;">Loading recent investigations...</p>
+      </div>
+    </section>
+  </main>
+
+  <div id="footer-mount"></div>
+
+  <script src="js/config.js"></script>
+  <script src="js/api.js"></script>
+  <script src="js/layout.js"></script>
+  <script src="js/home.js"></script>
+</body>
+</html>

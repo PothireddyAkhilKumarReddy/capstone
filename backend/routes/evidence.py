@@ -1,0 +1,81 @@
+"""
+PoseTrust — Evidence Intake & SHA-256 Duplicate Detection Routes
+"""
+
+import hashlib
+import uuid
+from pathlib import Path
+from fastapi import APIRouter, File, HTTPException, UploadFile
+
+from db.database import find_by_sha256, get_evidence, register_evidence
+
+router = APIRouter(prefix="/api/evidence", tags=["Evidence"])
+
+UPLOADS_DIR = Path(__file__).resolve().parent.parent / "storage" / "uploads"
+UPLOADS_DIR.mkdir(parents=True, exist_ok=True)
+
+ALLOWED_IMAGE_EXT = {".jpg", ".jpeg", ".png", ".bmp", ".webp"}
+ALLOWED_VIDEO_EXT = {".mp4", ".avi", ".mov", ".mkv", ".webm"}
+
+
+@router.post("/upload")
+async def upload_evidence(file: UploadFile = File(...)):
+    """Register an uploaded image or video, compute SHA-256, and check for duplicates."""
+    if not file.filename:
+        raise HTTPException(status_code=400, detail="Missing filename.")
+
+    ext = Path(file.filename).suffix.lower()
+    if ext in ALLOWED_IMAGE_EXT:
+        media_type = "image"
+    elif ext in ALLOWED_VIDEO_EXT:
+        media_type = "video"
+    else:
+        raise HTTPException(
+            status_code=400,
+            detail=f"Unsupported file type '{ext}'. Allowed: images and videos.",
+        )
+
+    content = await file.read()
+    if not content:
+        raise HTTPException(status_code=400, detail="Uploaded file is empty.")
+
+    sha256_hash = hashlib.sha256(content).hexdigest()
+    file_size_mb = round(len(content) / (1024 * 1024), 3)
+
+    # Duplicate check
+    existing = find_by_sha256(sha256_hash)
+    is_duplicate = existing is not None
+    duplicate_of = existing["evidence_id"] if existing else None
+
+    evidence_id = f"PT-{sha256_hash[:8].upper()}-{uuid.uuid4().hex[:4].upper()}"
+    stored_path = UPLOADS_DIR / f"{evidence_id}{ext}"
+    with open(stored_path, "wb") as f:
+        f.write(content)
+
+    record = register_evidence(
+        evidence_id=evidence_id,
+        file_name=file.filename,
+        media_type=media_type,
+        file_ext=ext,
+        file_size_mb=file_size_mb,
+        sha256_hash=sha256_hash,
+        stored_path=str(stored_path),
+        is_duplicate=is_duplicate,
+        duplicate_of=duplicate_of,
+    )
+
+    return {
+        **record,
+        "media_url": f"/uploads/{evidence_id}{ext}",
+    }
+
+
+@router.get("/{evidence_id}")
+def get_evidence_record(evidence_id: str):
+    rec = get_evidence(evidence_id)
+    if not rec:
+        raise HTTPException(status_code=404, detail="Evidence ID not found.")
+    return {
+        **rec,
+        "media_url": f"/uploads/{evidence_id}{rec['file_ext']}",
+    }

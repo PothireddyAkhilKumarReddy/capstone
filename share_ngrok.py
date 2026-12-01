@@ -1,11 +1,9 @@
 """
-PoseTrust — Share local Streamlit app via ngrok public URL.
+PoseTrust — Share local FastAPI + Frontend via ngrok public URL.
 Usage:
-    1. Make sure Streamlit is running on port 8501:
-       cd frontend && streamlit run app.py
-    2. Set your ngrok authtoken (first time only):
-       Get a free token from https://dashboard.ngrok.com/get-started/your-authtoken
-    3. Run this script:
+    1. Start backend (which also serves frontend on port 8000):
+       cd backend && uvicorn main:app --host 0.0.0.0 --port 8000
+    2. Run this script:
        python share_ngrok.py
 """
 
@@ -16,12 +14,10 @@ from pyngrok import ngrok, conf
 
 
 def main():
-    port = 8501
+    port = 8000
 
-    # Check if authtoken is configured or passed via env var
     token = os.environ.get("NGROK_AUTHTOKEN")
     if not token:
-        # Check if already saved in ngrok config
         config_path = conf.get_default().config_path
         has_saved_token = False
         if config_path and os.path.exists(config_path):
@@ -47,7 +43,7 @@ def main():
     print(f"\nStarting ngrok tunnel to http://localhost:{port} ...")
     tunnel = ngrok.connect(port, "http")
     print("\n" + "=" * 60)
-    print(f"PUBLIC URL (share with your team):")
+    print("PUBLIC URL (share with your team):")
     print(f"  {tunnel.public_url}")
     print("=" * 60)
     print("\nKeep this terminal open while your team is testing.")
