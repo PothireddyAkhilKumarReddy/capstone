@@ -1,0 +1,26 @@
+# Python bytecode & environments
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+venv/
+env/
+
+# Environment & secrets
+.env
+.env.*
+
+# Runtime storage (uploads, generated artifacts, SQLite DB)
+backend/storage/uploads/*
+!backend/storage/uploads/.gitkeep
+backend/storage/artifacts/*
+!backend/storage/artifacts/.gitkeep
+backend/storage/posetrust.db
+backend/storage/posetrust.db-wal
+backend/storage/posetrust.db-shm
+
+# OS / IDE clutter
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
