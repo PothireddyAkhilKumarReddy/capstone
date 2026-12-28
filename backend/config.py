@@ -10,7 +10,7 @@ import os
 from pathlib import Path
 from typing import Any, Dict, List
 
-CONFIG_VERSION = "2.1.0"
+CONFIG_VERSION = "2.2.0"
 BASE_DIR = Path(__file__).resolve().parent
 MODELS_DIR = BASE_DIR / "models"
 STORAGE_DIR = BASE_DIR / "storage"

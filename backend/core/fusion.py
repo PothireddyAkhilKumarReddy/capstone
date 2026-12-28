@@ -75,11 +75,11 @@ def fuse_modalities(
         }
 
     candidates = [
-        ("visual", visual_score, 0.46),
+        ("visual", visual_score, 0.48),
         ("vit_fft", vit_fft_score, 0.14),
-        ("spectral", spectral_score, 0.08),
-        ("pose", pose_score, 0.14),
-        ("audio", audio_score, 0.18),
+        ("spectral", spectral_score, 0.03),
+        ("pose", pose_score, 0.15),
+        ("audio", audio_score, 0.20),
     ]
 
     active = [(name, score, w) for name, score, w in candidates if score is not None]
@@ -128,9 +128,8 @@ def fuse_modalities(
         fused = max(fused, 0.82 * ai_gen_score + 0.18 * fused)
     if voice_fake_score is not None and voice_fake_score >= 0.70:
         fused = max(fused, 0.75 * voice_fake_score + 0.25 * fused)
-    if lip_sync_score is not None and lip_sync_score <= 0.30:
-        desync = 1.0 - lip_sync_score
-        fused = max(fused, 0.65 * desync + 0.35 * fused)
+    # Note: lip_sync contributes via the audio stream & trained multimodal meta-classifier
+    # rather than a hard single-stream veto (avoids false positives on minor A/V codec lag).
 
     fused = round(float(max(0.0, min(1.0, fused))), 4)
 

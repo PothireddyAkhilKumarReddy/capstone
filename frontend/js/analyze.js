@@ -84,7 +84,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
       const dupEl = document.getElementById("ev-dup-badge");
       if (rec.is_duplicate) {
-        dupEl.innerHTML = `<a href="results.html?id=${rec.duplicate_of}" class="badge badge-warn">🟡 Duplicate of ${rec.duplicate_of}</a>`;
+        dupEl.innerHTML = `<a href="results.html?id=${encodeURIComponent(rec.duplicate_of)}" class="badge badge-warn">🟡 Duplicate of ${API.escapeHtml(rec.duplicate_of)}</a>`;
       } else {
         dupEl.innerHTML = `<span class="badge badge-real">🟢 New Evidence</span>`;
       }

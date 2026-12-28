@@ -61,7 +61,7 @@ async def lifespan(app: FastAPI):
 app = FastAPI(
     title="PoseTrust Forensic API",
     description="Explainable Audio-Visual & Whole-Body Pose Deepfake Detection API",
-    version="2.0.0",
+    version="2.2.0",
     lifespan=lifespan,
 )
 
@@ -134,7 +134,7 @@ def _get_primary_checkpoint_info() -> dict:
 def health_check():
     return {
         "status": "degraded" if _STARTUP_INTEGRITY.get("degraded") else "online",
-        "version": "2.1.0",
+        "version": "2.2.0",
         "model_loaded": MODEL_PATH.exists(),
         "model_path": MODEL_PATH.name,
         "integrity_verified": _STARTUP_INTEGRITY.get("verified"),

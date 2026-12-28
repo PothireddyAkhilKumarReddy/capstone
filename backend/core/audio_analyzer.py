@@ -185,7 +185,9 @@ def analyze_audio_and_sync(
 
             lip_sync_score = 0.85
             best_corr = -1.0
-            max_lag = min(3, n // 3)
+            # Search +/-250ms based on actual FPS (never less than 3 frames) so 5 FPS MAR
+            # sampling phase jitter and minor codec A/V shifts are not falsely penalized.
+            max_lag = max(3, min(8, int(round(max(fps, 12.0) * 0.25)), n // 3))
             if np.std(rms_resampled) > 1e-5 and np.std(sync_signal) > 1e-5:
                 for lag in range(-max_lag, max_lag + 1):
                     if lag == 0:
@@ -199,9 +201,12 @@ def analyze_audio_and_sync(
                         if c > best_corr:
                             best_corr = c
                             best_lag_frames = lag
-                zero_corr = float(np.corrcoef(rms_resampled, sync_signal)[0, 1])
-                lag_penalty = min(abs(best_lag_frames) * 0.08, 0.25)
-                lip_sync_score = float(np.clip(((zero_corr + 1.0) / 2.0) - lag_penalty, 0.05, 0.98))
+                if best_corr < -0.99:
+                    best_corr = float(np.corrcoef(rms_resampled, sync_signal)[0, 1])
+                lag_ms_abs = (abs(best_lag_frames) / max(fps, 1.0)) * 1000.0
+                # Only penalize true dubbing offsets (>150ms), not sub-150ms codec/stride jitter
+                lag_penalty = min(max(lag_ms_abs - 150.0, 0.0) / 1000.0 * 0.8, 0.25)
+                lip_sync_score = float(np.clip(((best_corr + 1.0) / 2.0) - lag_penalty, 0.05, 0.98))
 
             rms_norm = rms_resampled / (np.max(rms_resampled) + 1e-6)
             m_norm = sync_signal / (np.max(sync_signal) + 1e-6)

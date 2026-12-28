@@ -51,7 +51,7 @@ def main():
     # 1. Health, Models, System Status & Telemetry contracts
     st, raw, hdrs = get("/api/health")
     health = json.loads(raw)
-    assert st == 200 and health["version"] == "2.1.0" and "integrity_verified" in health
+    assert st == 200 and health["version"] == "2.2.0" and "integrity_verified" in health
     assert hdrs.get("access-control-allow-credentials") != "true"
     print("[PASS] GET /api/health contract & CORS")
 

@@ -53,7 +53,7 @@ def create_chain_of_custody(
         "analysis_result_hash_sha256": result_hash,
         "model": model_name,
         "timestamp": datetime.now(timezone.utc).isoformat(),
-        "tool": "PoseTrust v2.0",
+        "tool": "PoseTrust v2.2",
     }
     record_str = json.dumps(record, sort_keys=True)
     record["record_hash_sha256"] = hashlib.sha256(record_str.encode()).hexdigest()

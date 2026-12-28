@@ -111,7 +111,7 @@ class ForensicPDF(FPDF):
         self.set_text_color(100, 116, 139)
         self.cell(
             0, 4,
-            f"Page {self.page_no()}/{{nb}} | PoseTrust v2.0 | KL University CSE Batch B-105 | CYBER-05",
+            f"Page {self.page_no()}/{{nb}} | PoseTrust v2.2 | KL University CSE Batch B-105 | CYBER-05",
             align="C", new_x="LMARGIN", new_y="NEXT",
         )
         self.cell(

@@ -474,6 +474,9 @@ table.forensic-table {
   overflow: hidden;
 }
 .artifact-card img { width: 100%; display: block; aspect-ratio: 1/1; object-fit: cover; }
+.pose-panels-grid img { aspect-ratio: auto; object-fit: contain; background: var(--bg-code); max-height: 280px; }
+.visual-grid-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+@media (max-width: 780px) { .visual-grid-3 { grid-template-columns: 1fr; } }
 .artifact-meta { padding: 0.65rem 0.85rem; font-size: 0.8rem; display: flex; justify-content: space-between; }
 
 .skeleton-canvas {

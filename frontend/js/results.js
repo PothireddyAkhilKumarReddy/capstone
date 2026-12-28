@@ -32,7 +32,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   document.getElementById("res-id").textContent = data.evidence_id;
   document.getElementById("res-title").textContent = `${data.file_name || "Investigation"} — Forensic Report`;
   document.getElementById("res-dup").innerHTML = data.is_duplicate
-    ? `<span class="badge badge-warn">🟡 Duplicate of ${data.duplicate_of}</span>`
+    ? `<span class="badge badge-warn">🟡 Duplicate of ${API.escapeHtml(data.duplicate_of)}</span>`
     : `<span class="badge badge-real">🟢 Unique Submission</span>`;
 
   document.getElementById("btn-pdf").href = API.url(`/api/report/${data.evidence_id}/pdf`);
@@ -87,9 +87,12 @@ document.addEventListener("DOMContentLoaded", async () => {
   const fmt = (v) => (v == null ? "N/A" : `${(v * 100).toFixed(1)}%`);
   document.getElementById("kpi-visual").textContent = fmt(mods.visual);
   const visualCard = document.getElementById("kpi-visual").parentElement;
-  if (mods.effnet_faceswap != null || mods.ai_diffusion != null) {
-    visualCard.querySelector(".kpi-label").innerHTML =
-      `Visual (EffNet: ${fmt(mods.effnet_faceswap)} · AI-Gen: ${fmt(mods.ai_diffusion)})`;
+  if (mods.effnet_faceswap != null || mods.ai_diffusion != null || mods.vit_fft_fusion != null) {
+    const parts = [];
+    if (mods.effnet_faceswap != null) parts.push(`EffNet: ${fmt(mods.effnet_faceswap)}`);
+    if (mods.ai_diffusion != null) parts.push(`AI-Gen: ${fmt(mods.ai_diffusion)}`);
+    if (mods.vit_fft_fusion != null) parts.push(`ViT+FFT: ${fmt(mods.vit_fft_fusion)}`);
+    visualCard.querySelector(".kpi-label").textContent = `Visual (${parts.join(" · ")})`;
   }
   document.getElementById("kpi-spectral").textContent = fmt(mods.spectral);
   document.getElementById("kpi-pose").textContent = fmt(mods.pose);
@@ -188,7 +191,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   if (!faces.length) {
     visualGrid.innerHTML = `<p style="color:var(--text-muted);">No faces detected in sampled frames.</p>`;
   } else {
-    visualGrid.style.gridTemplateColumns = "repeat(3, minmax(0, 1fr))";
+    visualGrid.classList.add("visual-grid-3");
     visualGrid.innerHTML = faces
       .map((f, idx) => {
         const hm = heatmaps[idx];
@@ -235,7 +238,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       .map(
         (a) => `
         <div class="artifact-card">
-          <img src="${API.url(a.url)}" alt="FFT ${a.frame_idx}" />
+          <img src="${API.url(a.url)}" alt="FFT ${a.frame_idx}" loading="lazy" decoding="async" />
           <div class="artifact-meta">
             <span>2D FFT · Frame ${a.frame_idx}</span>
             <span class="mono">${(a.spectral_anomaly_score * 100).toFixed(1)}%</span>
@@ -280,17 +283,18 @@ document.addEventListener("DOMContentLoaded", async () => {
     if (pose.orig_url && pose.overlay_url && pose.skeleton_url) {
       const pWrap = document.getElementById("pose-panels-wrap");
       const pGrid = document.getElementById("pose-panels-grid");
+      pGrid.classList.add("pose-panels-grid");
       pGrid.innerHTML = `
         <div class="artifact-card">
-          <img src="${API.url(pose.orig_url)}" alt="Original pose frame" />
+          <img src="${API.url(pose.orig_url)}" alt="Original pose frame" loading="lazy" decoding="async" />
           <div class="artifact-meta"><span>Original Frame</span><span class="mono">F${pose.frame_idx || ""}</span></div>
         </div>
         <div class="artifact-card">
-          <img src="${API.url(pose.overlay_url)}" alt="Skeleton overlay" />
+          <img src="${API.url(pose.overlay_url)}" alt="Skeleton overlay" loading="lazy" decoding="async" />
           <div class="artifact-meta"><span>Skeleton Overlay</span><span class="mono">133-KP</span></div>
         </div>
         <div class="artifact-card">
-          <img src="${API.url(pose.skeleton_url)}" alt="Skeleton representation" />
+          <img src="${API.url(pose.skeleton_url)}" alt="Skeleton representation" loading="lazy" decoding="async" />
           <div class="artifact-meta"><span>Skeleton Only</span><span class="mono">≥0.4</span></div>
         </div>
       `;
@@ -307,10 +311,11 @@ document.addEventListener("DOMContentLoaded", async () => {
     poseMetrics.innerHTML = `
       <div class="kpi-card" style="margin-bottom:0.85rem;">
         <div style="font-size:0.85rem; color:var(--text-secondary);">Pose Estimator</div>
-        <div style="font-weight:700; font-size:1.05rem;">${pose.backend}</div>
+        <div style="font-weight:700; font-size:1.05rem;">${API.escapeHtml(pose.backend || "Unavailable")}</div>
         <div class="mono" style="font-size:0.82rem; color:var(--accent-cyan); margin-top:0.25rem;">
           Keypoint Coverage: ${cov.coverage_percent || 0}% (${cov.total_detected || 0}/${cov.total_expected || 0})
         </div>
+        ${dyn.scoring_mode ? `<div style="font-size:0.78rem; color:var(--text-secondary); margin-top:0.2rem;">Scoring: <span class="mono">${API.escapeHtml(dyn.scoring_mode)}</span></div>` : ""}
       </div>
       <div class="grid-2" style="gap:0.75rem;">
         <div class="kpi-card">
@@ -332,7 +337,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       </div>
       ${
         dyn.flagged_joints && dyn.flagged_joints.length
-          ? `<p style="margin-top:0.75rem; font-size:0.85rem; color:var(--status-warn);">Flagged joints: <span class="mono">${dyn.flagged_joints.join(", ")}</span></p>`
+          ? `<p style="margin-top:0.75rem; font-size:0.85rem; color:var(--status-warn);">Flagged joints: <span class="mono">${dyn.flagged_joints.map((j) => API.escapeHtml(j)).join(", ")}</span></p>`
           : ""
       }
     `;
@@ -477,9 +482,9 @@ document.addEventListener("DOMContentLoaded", async () => {
     <div class="grid-2" style="gap:1.25rem;">
       <div>
         <div class="kpi-label" style="margin-bottom:0.35rem;">Primary Evidence SHA-256</div>
-        <div class="hash-box" style="margin-bottom:1rem;">${data.file_hash || "N/A"}</div>
+        <div class="hash-box" style="margin-bottom:1rem;">${API.escapeHtml(data.file_hash || "N/A")}</div>
         <div class="kpi-label" style="margin-bottom:0.35rem;">Report Integrity Digest (SHA-256)</div>
-        <div class="hash-box">${data.report_hash || "N/A"}</div>
+        <div class="hash-box">${API.escapeHtml(data.report_hash || "N/A")}</div>
       </div>
       <div>
         <div class="kpi-label" style="margin-bottom:0.5rem;">Models &amp; Pipeline Metadata</div>

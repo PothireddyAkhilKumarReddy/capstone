@@ -16,7 +16,7 @@
     "effnet_fake_prob": null,
     "fft_anomaly_score": null,
     "fft_feature_dim": null,
-    "latency_ms": 204.0,
+    "latency_ms": 63.0,
     "oracle_passed": true
   },
   "dataset_eval": null,

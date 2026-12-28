@@ -1,5 +1,17 @@
 document.addEventListener("DOMContentLoaded", async () => {
   initLayout("home");
+  API.getModels()
+    .then((m) => {
+      const auc = m?.evidence_manifest?.metrics?.efficientnet_b0_clean_o2?.roc_auc;
+      const n = m?.evidence_manifest?.metrics?.efficientnet_b0_clean_o2?.samples;
+      if (auc != null) {
+        const el = document.getElementById("home-kpi-auc");
+        const lb = document.getElementById("home-kpi-auc-label");
+        if (el) el.textContent = Number(auc).toFixed(4);
+        if (lb && n) lb.textContent = `O2 Clean ROC-AUC (n=${n})`;
+      }
+    })
+    .catch(() => {});
   const container = document.getElementById("recent-list");
   try {
     const data = await API.getHistory(5);
@@ -29,7 +41,7 @@ document.addEventListener("DOMContentLoaded", async () => {
                   ? `<span class="badge badge-fake">⚠️ Potential Manipulation</span>`
                   : item.outcome === "No Strong Indication"
                   ? `<span class="badge badge-real">✅ No Strong Indication</span>`
-                  : `<span class="badge badge-warn">⏳ ${item.outcome || "Pending"}</span>`;
+                  : `<span class="badge badge-warn">⏳ ${API.escapeHtml(item.outcome || "Pending")}</span>`;
               const score = item.overall_score != null ? `${(item.overall_score * 100).toFixed(1)}%` : "—";
               return `
                 <tr>

@@ -116,7 +116,7 @@ class DeepfakeDetector:
         target_fps = float(opts.get("target_fps", 2.0))
         max_frames = int(opts.get("max_frames", 16))
         enable_fft = bool(opts.get("enable_fft", True))
-        enable_vit = bool(opts.get("enable_vit", False))
+        enable_vit = bool(opts.get("enable_vit", True))
         enable_pose = bool(opts.get("enable_pose", True))
         enable_audio = bool(opts.get("enable_audio", True))
         enable_gradcam = bool(opts.get("enable_gradcam", True))
@@ -236,20 +236,41 @@ class DeepfakeDetector:
                     f"{scan_label}: frame {processed_count}/{est_total} ({ts:.1f}s)...",
                 )
 
-            # Frame quality assessment (sampled lightly on very long videos)
-            if processed_count == 1 or processed_count % 5 == 0 or not is_video:
-                q = compute_frame_quality(
-                    frame,
-                    min_sharpness=PoseTrustConfig.min_sharpness_laplacian,
-                    min_side=PoseTrustConfig.min_reliable_side,
-                )
-                sharpness_values.append(q["sharpness"])
-                if q["is_low_res"]:
-                    low_res_frames += 1
-                if q["is_blurry"]:
-                    blurry_frames += 1
-
             faces, boxes = detect_faces(frame, return_boxes=True)
+
+            # Frame quality assessment on detected face crop (scale-invariant so crisp 1080p
+            # talking heads with smooth bokeh backgrounds are not falsely flagged as blurry).
+            if processed_count == 1 or processed_count % 5 == 0 or not is_video:
+                if faces:
+                    q_img = cv2.cvtColor(faces[0], cv2.COLOR_RGB2BGR)
+                    q_sh = compute_frame_quality(
+                        q_img,
+                        min_sharpness=PoseTrustConfig.min_sharpness_laplacian,
+                        min_side=PoseTrustConfig.min_reliable_side,
+                    )
+                    sharpness_values.append(q_sh["sharpness"])
+                    low_res_flag = min(frame.shape[0], frame.shape[1]) < PoseTrustConfig.min_reliable_side
+                    if low_res_flag:
+                        low_res_frames += 1
+                    if q_sh["is_blurry"]:
+                        blurry_frames += 1
+                else:
+                    fh, fw = frame.shape[:2]
+                    if fw > 320:
+                        q_img = cv2.resize(frame, (320, max(1, int(fh * 320 / fw))), interpolation=cv2.INTER_AREA)
+                    else:
+                        q_img = frame
+                    q_sh = compute_frame_quality(
+                        q_img,
+                        min_sharpness=PoseTrustConfig.min_sharpness_laplacian,
+                        min_side=PoseTrustConfig.min_reliable_side,
+                    )
+                    sharpness_values.append(q_sh["sharpness"])
+                    if min(fh, fw) < PoseTrustConfig.min_reliable_side:
+                        low_res_frames += 1
+                    if q_sh["is_blurry"]:
+                        blurry_frames += 1
+
             if faces:
                 has_face_flags[frame_list_idx] = True
                 total_faces += len(faces)

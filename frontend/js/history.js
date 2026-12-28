@@ -48,7 +48,7 @@ document.addEventListener("DOMContentLoaded", async () => {
                     ? `<span class="badge badge-fake">⚠️ Potential Manipulation</span>`
                     : item.outcome === "No Strong Indication"
                     ? `<span class="badge badge-real">✅ No Strong Indication</span>`
-                    : `<span class="badge badge-warn">${item.outcome || "Pending"}</span>`;
+                    : `<span class="badge badge-warn">${API.escapeHtml(item.outcome || "Pending")}</span>`;
                 const pct = (v) => (v != null ? `${(v * 100).toFixed(1)}%` : "—");
                 return `
                   <tr>
