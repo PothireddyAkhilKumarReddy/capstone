@@ -5,7 +5,7 @@
 cd C:\Users\akhil\OneDrive\Documents\capstone
 pip install -r backend/requirements.txt
 ```
-*(Required weights in `backend/models/`: `efficientnet_deepfake.pth`, `face_detection_yunet_2023mar.onnx`, and pinned hashes in `model_manifest.json`. Optional trained fusion model: `vit_fft_fusion.joblib`.)*
+*(Required weights in `backend/models/`: `efficientnet_deepfake.pth`, `face_detection_yunet_2023mar.onnx`, and pinned hashes in `model_manifest.json`. After running `training/train_colab.ipynb`, unzip all 4 trained models — `efficientnet_deepfake.pth`, `vit_fft_fusion.joblib`, `pose_temporal_gru.pth`, `multimodal_fusion.joblib` — into `backend/models/`.)*
 
 ## 2. Start the Local Server
 ```powershell

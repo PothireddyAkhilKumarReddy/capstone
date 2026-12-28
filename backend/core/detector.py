@@ -533,7 +533,7 @@ class DeepfakeDetector:
                 "vit_fft_classifier": "Trained 1,080-d LogisticRegression" if self.vit_fft_clf is not None else "Not Loaded (FFT heuristic active)",
                 "face_detector": get_active_face_detector_name(),
                 "spectral": "2D FFT (128x128 Hann, 312-dim)" if enable_fft else "Disabled",
-                "spatial_features": "ViT-B/16 (768-dim)" if vit_dim else "Disabled / Optional",
+                "spatial_features": "ViT-B/16 (768-dim)" if vit_dim else "Disabled",
                 "pose": pose_result.get("backend", "Disabled"),
                 "audio": audio_result.get("audio_model", "Disabled") if audio_result.get("available") else "Unavailable / N/A",
                 "explainability": "Grad-CAM 3-Panel (Class 1: Manipulation)" if enable_gradcam else "Disabled",

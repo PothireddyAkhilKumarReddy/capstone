@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-28T05:16:12.728958+00:00",
+  "generated_at": "2026-12-28T05:26:53.251238+00:00",
   "config": {
     "config_version": "2.1.0",
     "max_upload_mb": 500,
@@ -15,7 +15,7 @@
     "trials": 30,
     "failures": 0,
     "p50_ms": 47.0,
-    "p95_ms": 62.0,
+    "p95_ms": 55.25,
     "p99_ms": 62.71
   },
   "checks": {
@@ -119,7 +119,7 @@
     },
     "FR-4_contracts_hash_and_multipage_pdf": {
       "passed": true,
-      "pdf_bytes": 19087,
+      "pdf_bytes": 19088,
       "hash_deterministic": true
     },
     "live_model_sha256_integrity": {

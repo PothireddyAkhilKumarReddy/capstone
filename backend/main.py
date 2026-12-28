@@ -203,11 +203,11 @@ def get_models_info():
                 "mode": "32 radial + 12 angular + 4 band + 8 stats + 256 pool",
             },
             {
-                "name": "ViT-B/16 Feature Extractor",
-                "source": "timm (vit_base_patch16_224)",
-                "role": "Optional spatial patch embeddings",
-                "spec": "224×224 → 768-dim (1,080-dim w/ FFT)",
-                "mode": "Optional toggle (off by default on CPU)",
+                "name": "ViT-B/16 + 2D FFT Fusion",
+                "source": "timm (vit_base_patch16_224) + vit_fft_fusion.joblib",
+                "role": "1,080-dim spatial-frequency classification",
+                "spec": "768-d ViT-B/16 + 312-d FFT → 1,080-d LogisticRegression",
+                "mode": "Active on representative keyframes (max 4/video)",
             },
             {
                 "name": "RTMW / RTMLib Lightweight",

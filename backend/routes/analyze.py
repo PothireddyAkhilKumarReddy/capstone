@@ -35,7 +35,7 @@ class AnalyzeOptions(BaseModel):
     target_fps: float = 2.0
     max_frames: int = 16
     enable_fft: bool = True
-    enable_vit: bool = False
+    enable_vit: bool = True
     enable_pose: bool = True
     enable_audio: bool = True
     enable_gradcam: bool = True
