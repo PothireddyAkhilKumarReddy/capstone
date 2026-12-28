@@ -321,8 +321,11 @@ class WholeBodyPoseAnalyzer:
             else:
                 frozen_score = 0.0
 
-            head_v = np.nanmean(vel_mag[:, 0:3], axis=1) if np.any(~np.isnan(vel_mag[:, 0:3])) else np.array([])
-            sh_v = np.nanmean(vel_mag[:, 5:7], axis=1) if np.any(~np.isnan(vel_mag[:, 5:7])) else np.array([])
+            import warnings
+            with warnings.catch_warnings():
+                warnings.simplefilter("ignore", RuntimeWarning)
+                head_v = np.nanmean(vel_mag[:, 0:3], axis=1) if np.any(~np.isnan(vel_mag[:, 0:3])) else np.array([])
+                sh_v = np.nanmean(vel_mag[:, 5:7], axis=1) if np.any(~np.isnan(vel_mag[:, 5:7])) else np.array([])
             if len(head_v) >= 3 and len(sh_v) >= 3:
                 both_hs = ~np.isnan(head_v) & ~np.isnan(sh_v)
                 if np.sum(both_hs) >= 3 and np.std(head_v[both_hs]) > 1e-5 and np.std(sh_v[both_hs]) > 1e-5:
