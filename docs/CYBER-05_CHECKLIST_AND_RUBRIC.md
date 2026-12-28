@@ -1,7 +1,7 @@
 # PoseTrust — CYBER-05 Evidence, Source-to-Claim Map, Threat Model & KPI-2 Rubric
 
 > **Canonical ID:** `CYBER-05` (`KLCAP-2026-CYBER-05`) · **Team:** Batch B-105 · **KL University CSE**  
-> **Architecture Version:** `v2.1.0` (FastAPI + 6-Page Forensic Web Studio + ONNX/PyTorch ML Pipeline)
+> **Architecture Version:** `v2.2.0` (FastAPI + 6-Page Forensic Web Studio + 4 Trained Models + ONNX/PyTorch ML Pipeline)
 
 ---
 
@@ -10,18 +10,18 @@
 | ID | Official Deliverable | Repository Artifact / Status |
 | :--- | :--- | :--- |
 | **D1** | Charter, requirements, boundary, architecture & source-to-claim map | This file + [ARCHITECTURE_AND_MODELS.md](../ARCHITECTURE_AND_MODELS.md) + `docs/evidence_manifest.template.json` |
-| **D2** | Reproducible O2 reference (frequency/artefact features + oracle + resource profile) | `backend/eval_o2_reference.py` → outputs `docs/o2_reference_report.json` |
-| **D3** | O3 cross-manipulation generalisation (unseen methods) | `training/train_colab.ipynb` (O3 unseen-method holdout + `ViT+FFT` export) — **needs Colab GPU run** |
-| **D4** | Complete operable system w/ telemetry, degraded mode & recovery | `backend/` + `frontend/` (`v2.1.0`), 3-panel Grad-CAM & Pose, multi-page PDF, `GET /api/system/status` |
-| **D5** | Automated acceptance harness (`AC-1..AC-4`, `KPI-4`, `KPI-6`, `NT-1..NT-5`) | `tests/run_acceptance.py` → outputs `docs/acceptance_report.json` |
-| **D6** | Versioned repo, manifest, install/operating guide & runbook | `README.md` + `docs/OPERATING_GUIDE.md` + `backend/models/model_manifest.json` |
-| **D7** | Final report, poster, demo video & individual contribution logs | Pending final CP-II run results from Colab GPU |
+| **D2** | Reproducible O2 reference (frequency/artefact features + oracle + resource profile) | `backend/eval_o2_reference.py` → `docs/o2_reference_report.json` (`passed: true`, `204.0 ms`) |
+| **D3** | O3 cross-manipulation generalisation (unseen methods) | **Completed** via `training/train_colab.ipynb` → `backend/models/evidence_manifest.json` (`O2 Clean AUC 0.9981`, `Compressed 0.5x+q40 AUC 0.9866`, `Unseen O3 AUC 0.6216`, `ViT+FFT 0.7908`, `Pose BiGRU OOF 0.7461`, `Fusion 0.7667`) |
+| **D4** | Complete operable system w/ telemetry, degraded mode & recovery | `backend/` + `frontend/` (`v2.2.0`), 4 trained models + YuNet ONNX (`5/5 SHA-256 verified`), 3-panel Grad-CAM & Pose, multi-page PDF, `GET /api/system/status` |
+| **D5** | Automated acceptance harness (`AC-1..AC-4`, `KPI-4`, `KPI-6`, `NT-1..NT-5`) | `tests/run_acceptance.py` → `docs/acceptance_report.json` (`7/7 PASS`, `KPI-6 p95=31.55ms`) + `tests/test_api_integration.py` (`9/9 PASS`) |
+| **D6** | Versioned repo, manifest, install/operating guide & runbook | `README.md` + `docs/OPERATING_GUIDE.md` + `backend/models/model_manifest.json` (5 pinned artifacts) + `backend/models/evidence_manifest.json` |
+| **D7** | Final report, poster, demo video & individual contribution logs | Software & verified metrics complete — pending final team report/poster/demo video & 2-rater KPI-2 log |
 
 ---
 
 ## 2. Source-to-Claim Map & Threat Model Summary
 
-- **Reference Sources:** `FaceForensics++` (TU Munich), `Celeb-DF v2`, `DFDC`, `Community Forensics` (CVPR 2025).
+- **Reference Sources:** `Celeb-DF v2`, `FaceForensics++ C23`, `MAVOS-DD` (audio+video talking-head benchmark), `Community Forensics` (CVPR 2025).
 - **Primary Threats:**
   1. Unseen face-swap/reenactment generators (`NT-1`) → Mitigated by multi-dataset compression-augmented training + cross-stream disagreement flagging (`uncertainty_flags`).
   2. Heavy social-media compression / downscaling / blur (`NT-2`, `NT-3`) → Mitigated by `compute_frame_quality()` (Laplacian sharpness & resolution gate) forcing **`Inconclusive / Degraded Quality`** (`confidence <= 0.45`) instead of high-confidence `"Real"`.

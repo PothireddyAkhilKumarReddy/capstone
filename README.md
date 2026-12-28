@@ -26,9 +26,27 @@ PoseTrust separates its **Python FastAPI ML Backend** (`backend/`) from its **6-
 pip install -r backend/requirements.txt
 ```
 
-### 2. Place Trained Weights
-Ensure `efficientnet_deepfake.pth` is in `backend/models/`.  
-*(To retrain for 10 epochs on Celeb-DF v2, use `training/train_colab.ipynb` in Google Colab.)*
+### 2. Trained Weights (`backend/models/` — SHA-256 Verified)
+All 5 pinned runtime artifacts are included and verified against `backend/models/model_manifest.json`:
+- `efficientnet_deepfake.pth` — EfficientNet-B0 (`epoch 10`, `val_acc=0.982`, `val_auc=0.9985`)
+- `vit_fft_fusion.joblib` — `1,080-dim` `ViT-B/16 + 2D FFT` classifier
+- `pose_temporal_gru.pth` — `TemporalPoseBiGRU` trajectory classifier
+- `multimodal_fusion.joblib` — Calibrated multimodal meta-classifier (`MAVOS-DD`)
+- `face_detection_yunet_2023mar.onnx` — OpenCV YuNet CPU face detector
+
+*(To retrain all 4 models on Colab T4 GPU, use `training/train_colab.ipynb` — verified Kaggle slugs + ungated Hugging Face `Wan-fen52/MAVOS-DD` audio+video clips.)*
+
+### 2B. Verified CP-II v2.2 Benchmark Summary (`evidence_manifest.json`)
+| Model / Split | ROC-AUC | FPR | FNR |
+|---|---:|---:|---:|
+| `EfficientNet-B0` · O2 Clean (`n=5,000`) | **0.9981** | 1.76% | 2.64% |
+| `EfficientNet-B0` · Compressed `0.5x + JPEG q=40` | **0.9866** | 2.16% | 12.44% |
+| `EfficientNet-B0` · O3 Unseen Method (`n=5,000`) | **0.6216** | 1.60% | 96.48% |
+| `ViT-B/16 + 2D FFT` (1,080-d) | **0.7908** | — | — |
+| `TemporalPoseBiGRU` (5-fold OOF) | **0.7461** | — | — |
+| Calibrated Multimodal Fusion (`MAVOS-DD`) | **0.7667** | — | — |
+
+*(Automated checks: `python backend/eval_o2_reference.py`, `python tests/run_acceptance.py` [7/7 PASS, `KPI-6 p95=31.55ms`], `python tests/test_api_integration.py` [9/9 PASS].)*
 
 ### 3. Run the Server
 ```powershell

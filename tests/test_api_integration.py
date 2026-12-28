@@ -57,8 +57,8 @@ def main():
 
     st, raw, _ = get("/api/models")
     models = json.loads(raw)
-    assert st == 200 and models["primary_checkpoint"]["exists"] is True and len(models["pipeline_models"]) == 10
-    print("[PASS] GET /api/models returns live checkpoint & 10 pipeline models")
+    assert st == 200 and models["primary_checkpoint"]["exists"] is True and len(models["pipeline_models"]) == 12 and models.get("evidence_manifest") is not None
+    print("[PASS] GET /api/models returns live checkpoint, evidence_manifest & 12 pipeline models")
 
     st, raw, _ = get("/api/system/status")
     sys_st = json.loads(raw)

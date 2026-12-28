@@ -162,10 +162,19 @@ def get_telemetry(limit: int = 25):
 
 @app.get("/api/models")
 def get_models_info():
-    """Return live primary checkpoint metadata and the full multimodal pipeline specification."""
+    """Return live primary checkpoint metadata, evidence manifest, and full multimodal specification."""
+    import json as _json
     ckpt = _get_primary_checkpoint_info()
+    ev_path = MODEL_PATH.parent / "evidence_manifest.json"
+    evidence_manifest = None
+    if ev_path.exists():
+        try:
+            evidence_manifest = _json.loads(ev_path.read_text(encoding="utf-8"))
+        except Exception:
+            evidence_manifest = None
     return {
         "primary_checkpoint": ckpt,
+        "evidence_manifest": evidence_manifest,
         "pipeline_models": [
             {
                 "name": "YuNet + MTCNN + Haar Fallback",
@@ -217,6 +226,13 @@ def get_models_info():
                 "mode": "Lightweight mode @ ~5 FPS (conf ≥0.4)",
             },
             {
+                "name": "TemporalPoseBiGRU",
+                "source": "pose_temporal_gru.pth",
+                "role": "Temporal body-motion anomaly classifier",
+                "spec": "60-frame × 68-dim (17 joints pos+vel) → BiGRU → 1 logit",
+                "mode": "Gated on ≥50% frames with visible shoulders (conf ≥0.4)",
+            },
+            {
                 "name": "Wav2Vec2 Audio Classifier",
                 "source": "mo-thecreator/Deepfake-audio-detection",
                 "role": "AI-cloned / TTS speech detection",
@@ -229,6 +245,13 @@ def get_models_info():
                 "role": "Audio-visual desync detection",
                 "spec": "RMS energy vs Mouth Aspect Ratio velocity",
                 "mode": "Cross-correlation lag sweep [-3 .. +3] frames",
+            },
+            {
+                "name": "Calibrated Multimodal Fusion",
+                "source": "multimodal_fusion.joblib (MAVOS-DD)",
+                "role": "Meta-classifier + fail-secure degraded mode",
+                "spec": "7-feature calibrated LR (pose+audio active) + heuristic fallback",
+                "mode": "NT-1 disagreement flags + NT-2 conf cap ≤0.45",
             },
             {
                 "name": "SHA-256 Chain of Custody",

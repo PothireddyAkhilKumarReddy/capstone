@@ -12,34 +12,66 @@
 
   <main class="container">
     <div style="margin-bottom:1.5rem;">
-      <h1 style="font-size:1.85rem;">📊 Experimental Benchmarks &amp; Dataset Audit</h1>
-      <p style="color:var(--text-secondary); margin:0;">
-        Leakage-aware evaluation results on the cleaned Celeb-DF Preprocessed benchmark (55,118 images; 5,514 held-out test images).
+      <span class="badge badge-info mono">CP-II v2.2 · KLCAP-2026-CYBER-05</span>
+      <h1 style="font-size:1.85rem; margin-top:0.5rem;">📊 Experimental Benchmarks &amp; Dataset Audit</h1>
+      <p id="v22-subtitle" style="color:var(--text-secondary); margin:0;">
+        Live v2.2 evaluation results from <span class="mono">evidence_manifest.json</span> (Celeb-DF v2 + FF++ C23 + MAVOS-DD) alongside the CP-I baseline reference.
       </p>
     </div>
 
+    <!-- CP-II v2.2 Trained 4-Model KPIs -->
     <div class="grid-4" style="margin-bottom:1.5rem;">
       <div class="kpi-card">
-        <div class="kpi-value">97.71%</div>
-        <div class="kpi-label">EfficientNet-B0 Accuracy</div>
+        <div class="kpi-value" id="v22-o2-auc">0.9981</div>
+        <div class="kpi-label">O2 Clean ROC-AUC (n=5,000)</div>
       </div>
       <div class="kpi-card">
-        <div class="kpi-value">97.06%</div>
-        <div class="kpi-label">EfficientNet-B0 Macro F1</div>
+        <div class="kpi-value" id="v22-q40-auc">0.9866</div>
+        <div class="kpi-label">Compressed q=40 ROC-AUC</div>
       </div>
       <div class="kpi-card">
-        <div class="kpi-value">0.9962</div>
-        <div class="kpi-label">ROC-AUC Score</div>
+        <div class="kpi-value" id="v22-o3-auc" style="color:var(--status-warn);">0.6216</div>
+        <div class="kpi-label">O3 Unseen-Method ROC-AUC</div>
       </div>
       <div class="kpi-card">
-        <div class="kpi-value">55,118</div>
-        <div class="kpi-label">Leakage-Free Images</div>
+        <div class="kpi-value" id="v22-fusion-auc">0.7667</div>
+        <div class="kpi-label">Multimodal Fusion AUC</div>
       </div>
     </div>
 
     <div class="grid-2" style="margin-bottom:1.5rem;">
       <div class="card">
-        <h3 style="margin-bottom:0.85rem;">Comparative Model Performance (%)</h3>
+        <h3 style="margin-bottom:0.85rem;">CP-II v2.2 Robustness &amp; Model ROC-AUC</h3>
+        <canvas id="v22-chart" height="210"></canvas>
+      </div>
+      <div class="card">
+        <h3 style="margin-bottom:0.85rem;">CP-II v2.2 Held-Out Evaluation Summary</h3>
+        <div class="table-wrap">
+          <table class="forensic-table">
+            <thead>
+              <tr><th>Model / Split</th><th>ROC-AUC</th><th>FPR</th><th>FNR</th></tr>
+            </thead>
+            <tbody id="v22-tbody">
+              <tr><td><strong>EfficientNet-B0 · O2 Clean (n=5,000)</strong></td><td class="mono" style="color:var(--status-real);">0.9981</td><td class="mono">1.76%</td><td class="mono">2.64%</td></tr>
+              <tr><td><strong>EfficientNet-B0 · 0.5× + JPEG q=40</strong></td><td class="mono" style="color:var(--status-real);">0.9866</td><td class="mono">2.16%</td><td class="mono">12.44%</td></tr>
+              <tr><td>EfficientNet-B0 · O3 Unseen Method (n=5,000)</td><td class="mono" style="color:var(--status-warn);">0.6216</td><td class="mono">1.60%</td><td class="mono">96.48%</td></tr>
+              <tr><td>ViT-B/16 + 2D FFT (1,080-d)</td><td class="mono">0.7908</td><td class="mono">—</td><td class="mono">—</td></tr>
+              <tr><td>TemporalPoseBiGRU (5-fold OOF)</td><td class="mono">0.7461</td><td class="mono">—</td><td class="mono">—</td></tr>
+              <tr><td>Calibrated Multimodal Fusion (MAVOS-DD)</td><td class="mono">0.7667</td><td class="mono">—</td><td class="mono">—</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p style="color:var(--status-warn); font-size:0.81rem; margin:0.65rem 0 0;">
+          O3 measures an FF++ manipulation method never seen during training — the drop from 0.9981 → 0.6216 documents real single-backbone cross-manipulation limits.
+        </p>
+      </div>
+    </div>
+
+    <h2 style="font-size:1.25rem; margin:1.75rem 0 0.75rem; color:var(--text-secondary);">CP-I Reference Baseline (Celeb-DF Preprocessed · 55,118 images)</h2>
+
+    <div class="grid-2" style="margin-bottom:1.5rem;">
+      <div class="card">
+        <h3 style="margin-bottom:0.85rem;">CP-I Comparative Model Performance (%)</h3>
         <canvas id="bench-chart" height="210"></canvas>
       </div>
       <div class="card">
@@ -49,7 +81,7 @@
     </div>
 
     <div class="card" style="margin-bottom:1.5rem;">
-      <h3 style="margin-bottom:0.85rem;">Held-Out Test Partition Metrics (5,514 Images)</h3>
+      <h3 style="margin-bottom:0.85rem;">CP-I Held-Out Test Partition Metrics (5,514 Images)</h3>
       <div class="table-wrap">
         <table class="forensic-table">
           <thead>
@@ -173,6 +205,28 @@
       initLayout("benchmarks");
 
       const ct = getChartTheme();
+      const v22Chart = new Chart(document.getElementById("v22-chart"), {
+        type: "bar",
+        data: {
+          labels: ["EffNet O2", "EffNet q=40", "EffNet O3", "ViT+FFT", "Pose BiGRU", "Fusion"],
+          datasets: [
+            {
+              label: "ROC-AUC",
+              data: [0.9981, 0.9866, 0.6216, 0.7908, 0.7461, 0.7667],
+              backgroundColor: ["#10b981", "#06b6d4", "#f59e0b", "#6366f1", "#8b5cf6", "#3b82f6"],
+              borderRadius: 6,
+            },
+          ],
+        },
+        options: {
+          scales: {
+            y: { min: 0.4, max: 1.0, grid: { color: ct.grid }, ticks: { color: ct.ticks } },
+            x: { grid: { display: false }, ticks: { color: ct.ticks } },
+          },
+          plugins: { legend: { labels: { color: ct.legend } } },
+        },
+      });
+
       const benchChart = new Chart(document.getElementById("bench-chart"), {
         type: "bar",
         data: {
@@ -211,7 +265,7 @@
 
       window.addEventListener("posetrust:themechange", () => {
         const t = getChartTheme();
-        [benchChart, auditChart].forEach((ch) => {
+        [v22Chart, benchChart, auditChart].forEach((ch) => {
           ch.options.scales.y.grid.color = t.grid;
           ch.options.scales.y.ticks.color = t.ticks;
           ch.options.scales.x.ticks.color = t.ticks;
@@ -219,6 +273,41 @@
           ch.update("none");
         });
       });
+
+      // Hydrate CP-II v2.2 metrics directly from live /api/models evidence_manifest when backend is online
+      API.getModels()
+        .then((res) => {
+          const ev = res && res.evidence_manifest;
+          if (!ev || !ev.metrics) return;
+          const m = ev.metrics;
+          const o2 = m.efficientnet_b0_clean_o2 || {};
+          const q40 = m.efficientnet_b0_stress_q40 || {};
+          const o3 = m.efficientnet_b0_unseen_o3 || {};
+          const pct = (v) => (v != null ? `${(v * 100).toFixed(2)}%` : "—");
+          const f4 = (v) => (v != null ? Number(v).toFixed(4) : "—");
+          document.getElementById("v22-o2-auc").textContent = f4(o2.roc_auc);
+          document.getElementById("v22-q40-auc").textContent = f4(q40.roc_auc);
+          document.getElementById("v22-o3-auc").textContent = f4(o3.roc_auc);
+          document.getElementById("v22-fusion-auc").textContent = f4(m.multimodal_fusion_roc_auc);
+          v22Chart.data.datasets[0].data = [
+            o2.roc_auc ?? 0, q40.roc_auc ?? 0, o3.roc_auc ?? 0,
+            m.vit_fft_1080d_roc_auc ?? 0, m.pose_bigru_oof_auc ?? 0, m.multimodal_fusion_roc_auc ?? 0,
+          ];
+          v22Chart.update("none");
+          document.getElementById("v22-tbody").innerHTML = `
+            <tr><td><strong>EfficientNet-B0 · O2 Clean (n=${o2.samples ?? "—"})</strong></td><td class="mono" style="color:var(--status-real);">${f4(o2.roc_auc)}</td><td class="mono">${pct(o2.fpr)}</td><td class="mono">${pct(o2.fnr)}</td></tr>
+            <tr><td><strong>EfficientNet-B0 · 0.5× + JPEG q=40</strong></td><td class="mono" style="color:var(--status-real);">${f4(q40.roc_auc)}</td><td class="mono">${pct(q40.fpr)}</td><td class="mono">${pct(q40.fnr)}</td></tr>
+            <tr><td>EfficientNet-B0 · O3 Unseen Method (n=${o3.samples ?? "—"})</td><td class="mono" style="color:var(--status-warn);">${f4(o3.roc_auc)}</td><td class="mono">${pct(o3.fpr)}</td><td class="mono">${pct(o3.fnr)}</td></tr>
+            <tr><td>ViT-B/16 + 2D FFT (1,080-d)</td><td class="mono">${f4(m.vit_fft_1080d_roc_auc)}</td><td class="mono">—</td><td class="mono">—</td></tr>
+            <tr><td>TemporalPoseBiGRU (5-fold OOF)</td><td class="mono">${f4(m.pose_bigru_oof_auc)}</td><td class="mono">—</td><td class="mono">—</td></tr>
+            <tr><td>Calibrated Multimodal Fusion (MAVOS-DD)</td><td class="mono">${f4(m.multimodal_fusion_roc_auc)}</td><td class="mono">—</td><td class="mono">—</td></tr>
+          `;
+          if (ev.splits) {
+            document.getElementById("v22-subtitle").innerHTML =
+              `Live v2.2 manifest (${API.escapeHtml(ev.generated_at_utc ? ev.generated_at_utc.slice(0, 10) : "latest")} · train=${ev.splits.train}, val=${ev.splits.val}, test=${ev.splits.test}, O3=${ev.splits.unseen_o3}, videos=${ev.splits.videos_multimodal}) alongside the CP-I baseline reference.`;
+          }
+        })
+        .catch(() => {});
 
       // Live CYBER-05 integrity & telemetry snapshot
       API.getSystemStatus()

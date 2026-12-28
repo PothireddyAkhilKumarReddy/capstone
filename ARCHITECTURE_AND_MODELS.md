@@ -1,4 +1,4 @@
-# 🛡️ PoseTrust — System Architecture, Models & Forensic Reference (`v2.1.0`)
+# 🛡️ PoseTrust — System Architecture, Models & Forensic Reference (`v2.2.0`)
 
 > **Project:** Explainable Audio-Visual Deepfake Detection Using Whole-Body Pose Dynamics for Forensic Video Authentication  
 > **Portal Use-Case ID:** `KLCAP-2026-CYBER-05` · **Team:** Batch B-105 · **KL University CSE**
@@ -28,7 +28,13 @@ PoseTrust combines **specialized visual, spectral, geometric, audio, and cryptog
 ## 2. Cryptographic Integrity, SHA-256 & `CYBER-05` Security Controls
 
 - **Streaming Evidence Hashing ([evidence.py](file:///c:/Users/akhil/OneDrive/Documents/capstone/backend/routes/evidence.py)):** Computes SHA-256 incrementally in `1 MB` chunks (`500 MB` cap, HTTP `413` on overflow), detects duplicates via SQLite index `idx_evidence_sha256`, and keeps original media separate from derived artifacts.
-- **Model Integrity Pinning ([config.py](file:///c:/Users/akhil/OneDrive/Documents/capstone/backend/config.py), [model_manifest.json](file:///c:/Users/akhil/OneDrive/Documents/capstone/backend/models/model_manifest.json)):** Verifies SHA-256 checksums of `efficientnet_deepfake.pth` and `face_detection_yunet_2023mar.onnx` on startup (`NT-4`); mismatches trigger fail-secure degraded mode without crashing.
+- **Model Integrity Pinning ([config.py](file:///c:/Users/akhil/OneDrive/Documents/capstone/backend/config.py), [model_manifest.json](file:///c:/Users/akhil/OneDrive/Documents/capstone/backend/models/model_manifest.json)):** Verifies SHA-256 checksums of **all 5 required artifacts** on startup (`NT-4`); mismatches trigger fail-secure degraded mode without crashing:
+  - `efficientnet_deepfake.pth` — `dc12ed8a55ea6fb0...` (`17,649,995` bytes)
+  - `vit_fft_fusion.joblib` — `a31fdd16d6f48882...` (`35,905` bytes)
+  - `pose_temporal_gru.pth` — `ac56a812391eb30e...` (`544,171` bytes)
+  - `multimodal_fusion.joblib` — `256b8d2675eee90b...` (`6,976` bytes)
+  - `face_detection_yunet_2023mar.onnx` — `8f2383e4dd3cfbb4...` (`232,589` bytes)
+- **Runtime Safeguards (`v2.2.0`):** `fusion.py` includes a `SimpleImputer._fill_dtype` forward-compat shim (`sklearn 1.6.1 → 1.9.1`), invokes `multimodal_fusion.joblib` only when both `pose` and `audio` are present (preventing `fill_value=0.0` from treating missing streams as Real), and removes the `vit_fft >= 0.65` hard veto. `pose_estimator.py` gates `TemporalPoseBiGRU` on `≥50%` frames having visible shoulders (`conf ≥ 0.4`).
 - **Crash Recovery & Telemetry ([database.py](file:///c:/Users/akhil/OneDrive/Documents/capstone/backend/db/database.py), [telemetry.py](file:///c:/Users/akhil/OneDrive/Documents/capstone/backend/core/telemetry.py)):** `lifespan` marks interrupted jobs as `failed` (`NT-5`), measures startup recovery via `time.monotonic()`, and emits structured JSONL events to `backend/storage/logs/telemetry.jsonl`.
 - **Report Integrity Digest ([report_generator.py](file:///c:/Users/akhil/OneDrive/Documents/capstone/backend/core/report_generator.py)):** Generates a **3-page visual forensic PDF** embedding metadata, outcome, degraded alerts, quality metrics, SHA-256 custody hashes, timeline chart, 3-panel Grad-CAM, 2D FFT spectra, 3-panel Pose overlay, and limitations.
 - **Forensic Boundary:** SHA-256 proves byte-level integrity *after intake*; it does **not** prove authenticity of the original recording.
@@ -49,9 +55,10 @@ frontend/ (6-page studio, Light/Dark Slate & Indigo theme, Chart.js, Canvas)
 ```
 
 ### Verification & Training Entry Points
-- **O2 Reference Check (`FR-2`):** `python backend/eval_o2_reference.py`
-- **CYBER-05 Acceptance & `NT-1..NT-5` (`D5`):** `python tests/run_acceptance.py`
-- **Live API Integration & Contracts:** `python tests/test_api_integration.py`
+- **Verified v2.2 Benchmarks ([evidence_manifest.json](file:///c:/Users/akhil/OneDrive/Documents/capstone/backend/models/evidence_manifest.json)):** `EfficientNet-B0` O2 Clean ROC-AUC **`0.9981`** (FPR `1.76%`, FNR `2.64%`), Compressed `0.5x + JPEG q=40` **`0.9866`** (FPR `2.16%`, FNR `12.44%`), Unseen O3 **`0.6216`** (FPR `1.60%`, FNR `96.48%`), `ViT-B/16 + FFT (1,080-d)` **`0.7908`**, `TemporalPoseBiGRU` 5-fold OOF **`0.7461`**, Calibrated Multimodal Fusion **`0.7667`**.
+- **O2 Reference Check (`FR-2`):** `python backend/eval_o2_reference.py` (`passed: true`, `204.0 ms`)
+- **CYBER-05 Acceptance & `NT-1..NT-5` (`D5`):** `python tests/run_acceptance.py` (`7/7 PASS`, `KPI-6 p95=31.55ms`)
+- **Live API Integration & Contracts:** `python tests/test_api_integration.py` (`9/9 PASS`)
 - **Unified 4-Model Training (Colab T4):** [training/train_colab.ipynb](file:///c:/Users/akhil/OneDrive/Documents/capstone/training/train_colab.ipynb) (trains & zips `efficientnet_deepfake.pth`, `vit_fft_fusion.joblib`, `pose_temporal_gru.pth`, `multimodal_fusion.joblib`, and manifests)
 - **Standalone Temporal Pose BiGRU Trainer:** [training/train_pose_temporal.py](file:///c:/Users/akhil/OneDrive/Documents/capstone/training/train_pose_temporal.py)
 - **Standalone Calibrated Fusion Trainer:** [training/train_multimodal_fusion.py](file:///c:/Users/akhil/OneDrive/Documents/capstone/training/train_multimodal_fusion.py)
