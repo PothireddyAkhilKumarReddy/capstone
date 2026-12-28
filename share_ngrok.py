@@ -18,12 +18,19 @@ def main():
 
     token = os.environ.get("NGROK_AUTHTOKEN")
     if not token:
-        config_path = conf.get_default().config_path
+        candidates = [
+            conf.get_default().config_path,
+            os.path.join(os.environ.get("LOCALAPPDATA", ""), "ngrok", "ngrok.yml"),
+            os.path.expanduser("~/.config/ngrok/ngrok.yml"),
+            os.path.expanduser("~/.ngrok2/ngrok.yml"),
+        ]
         has_saved_token = False
-        if config_path and os.path.exists(config_path):
-            with open(config_path, "r") as f:
-                if "authtoken" in f.read():
-                    has_saved_token = True
+        for cfg_path in candidates:
+            if cfg_path and os.path.exists(cfg_path):
+                with open(cfg_path, "r", encoding="utf-8", errors="ignore") as f:
+                    if "authtoken" in f.read():
+                        has_saved_token = True
+                        break
 
         if not has_saved_token:
             print("=" * 60)
@@ -38,7 +45,11 @@ def main():
                 sys.exit(1)
             ngrok.set_auth_token(token)
     else:
-        ngrok.set_auth_token(token)
+        try:
+            ngrok.set_auth_token(token)
+        except Exception as e:
+            if "already set" not in str(e).lower():
+                raise
 
     print(f"\nStarting ngrok tunnel to http://localhost:{port} ...")
     tunnel = ngrok.connect(port, "http")
