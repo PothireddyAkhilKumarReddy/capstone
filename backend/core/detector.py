@@ -238,24 +238,25 @@ class DeepfakeDetector:
 
             faces, boxes = detect_faces(frame, return_boxes=True)
 
-            # Frame quality assessment on detected face crop (scale-invariant so crisp 1080p
-            # talking heads with smooth bokeh backgrounds are not falsely flagged as blurry).
+            # Frame quality assessment on the RAW unresized face bounding box (scale-invariant
+            # and avoids bilinear smoothing of distant small faces or smooth 1080p bokeh walls).
             if processed_count == 1 or processed_count % 5 == 0 or not is_video:
-                if faces:
-                    q_img = cv2.cvtColor(faces[0], cv2.COLOR_RGB2BGR)
+                fh, fw = frame.shape[:2]
+                if faces and boxes:
+                    bx1, by1, bx2, by2 = [int(v) for v in boxes[0]]
+                    raw_face = frame[max(0, by1):min(fh, by2), max(0, bx1):min(fw, bx2)]
+                    q_img = raw_face if raw_face.size > 0 else cv2.cvtColor(faces[0], cv2.COLOR_RGB2BGR)
                     q_sh = compute_frame_quality(
                         q_img,
                         min_sharpness=PoseTrustConfig.min_sharpness_laplacian,
                         min_side=PoseTrustConfig.min_reliable_side,
                     )
                     sharpness_values.append(q_sh["sharpness"])
-                    low_res_flag = min(frame.shape[0], frame.shape[1]) < PoseTrustConfig.min_reliable_side
-                    if low_res_flag:
+                    if min(fh, fw) < PoseTrustConfig.min_reliable_side:
                         low_res_frames += 1
                     if q_sh["is_blurry"]:
                         blurry_frames += 1
                 else:
-                    fh, fw = frame.shape[:2]
                     if fw > 320:
                         q_img = cv2.resize(frame, (320, max(1, int(fh * 320 / fw))), interpolation=cv2.INTER_AREA)
                     else:
