@@ -1,0 +1,68 @@
+{
+  "manifest_version": "2.0.0",
+  "project_id": "KLCAP-2026-CYBER-05",
+  "generated_at_utc": "2026-12-28T08:04:31.858182+00:00",
+  "seed": 42,
+  "splits": {
+    "train": 40000,
+    "val": 5000,
+    "test": 5000,
+    "unseen_o3": 5000,
+    "videos_multimodal": 240
+  },
+  "metrics": {
+    "efficientnet_b0_clean_o2": {
+      "roc_auc": 0.9981,
+      "fpr": 0.0176,
+      "fnr": 0.0264,
+      "samples": 5000
+    },
+    "efficientnet_b0_stress_q40": {
+      "roc_auc": 0.9866,
+      "fpr": 0.0216,
+      "fnr": 0.1244,
+      "samples": 5000
+    },
+    "efficientnet_b0_unseen_o3": {
+      "roc_auc": 0.6216,
+      "fpr": 0.016,
+      "fnr": 0.9648,
+      "samples": 5000
+    },
+    "vit_fft_1080d_roc_auc": 0.7908,
+    "pose_bigru_oof_auc": 0.7461,
+    "multimodal_fusion_roc_auc": 0.7667
+  },
+  "models": {
+    "efficientnet_deepfake.pth": {
+      "sha256": "dc12ed8a55ea6fb094e74274ad1346ad5b3134e22ff4e163f1ee1292698dbe90",
+      "size_bytes": 17649995,
+      "role": "Primary face-swap binary classifier (EfficientNet-B0)",
+      "required": true
+    },
+    "vit_fft_fusion.joblib": {
+      "sha256": "a31fdd16d6f48882adf26d1c10a9b2b5b7a6b4f8687ec5dc7bbbb501b2c30609",
+      "size_bytes": 35905,
+      "role": "Trained 1,080-dim ViT-B/16 + 2D FFT classifier",
+      "required": true
+    },
+    "pose_temporal_gru.pth": {
+      "sha256": "ac56a812391eb30e0f49acc57bc9d2eca1a1a0767478c5fc33b918b04a03eaf7",
+      "size_bytes": 544171,
+      "role": "Trained TemporalPoseBiGRU sequence classifier",
+      "required": true
+    },
+    "multimodal_fusion.joblib": {
+      "sha256": "256b8d2675eee90b1de747b6eb71495550916e83c5306cb0f5801ab9b985732b",
+      "size_bytes": 6976,
+      "role": "Trained calibrated multimodal fusion meta-classifier",
+      "required": true
+    },
+    "face_detection_yunet_2023mar.onnx": {
+      "sha256": "8f2383e4dd3cfbb4553ea8718107fc0423210dc964f9f4280604804ed2552fa4",
+      "size_bytes": 232589,
+      "role": "Primary fast CPU face detector (OpenCV YuNet)",
+      "required": true
+    }
+  }
+}

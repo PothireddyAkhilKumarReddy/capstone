@@ -22,7 +22,18 @@ def _try_load_fusion_model():
         return None
     try:
         import joblib
-        _FUSION_MODEL_CACHE = joblib.load(str(FUSION_MODEL_PATH))
+        bundle = joblib.load(str(FUSION_MODEL_PATH))
+        model = bundle.get("model") if isinstance(bundle, dict) else None
+        # Forward-compat shim: scikit-learn 1.6.x pickled SimpleImputer uses _fill_dtype,
+        # renamed to _fit_dtype in scikit-learn >=1.7 (keeps pinned .joblib SHA-256 untouched).
+        if model is not None and hasattr(model, "calibrated_classifiers_"):
+            for cc in model.calibrated_classifiers_:
+                est = getattr(cc, "estimator", None)
+                if est is not None and hasattr(est, "named_steps"):
+                    imp = est.named_steps.get("imputer")
+                    if imp is not None and not hasattr(imp, "_fill_dtype"):
+                        imp._fill_dtype = getattr(imp, "_fit_dtype", np.float32)
+        _FUSION_MODEL_CACHE = bundle
         return _FUSION_MODEL_CACHE
     except Exception:
         return None
@@ -87,9 +98,11 @@ def fuse_modalities(
     fused = sum(score * (w / total_w) for _, score, w in active)
     fusion_mode = "weighted_heuristic"
 
-    # Optional trained calibrated meta-classifier (multimodal_fusion.joblib)
+    # Trained calibrated meta-classifier (multimodal_fusion.joblib) applies when
+    # core multimodal video streams (pose + audio) are present; otherwise its
+    # SimpleImputer(fill_value=0.0) falsely treats missing modalities as 0.0 (Real).
     trained = _try_load_fusion_model()
-    if trained is not None:
+    if trained is not None and pose_score is not None and audio_score is not None:
         try:
             feats_map = {
                 "effnet_faceswap": effnet_score,
@@ -106,13 +119,13 @@ def fuse_modalities(
         except Exception:
             fusion_mode = "weighted_heuristic"
 
-    # Strong single-stream forensic triggers (avoid diluting clear manipulation signals)
+    # Strong single-stream forensic triggers (avoid diluting clear manipulation signals).
+    # Note: vit_fft_fusion (AUC 0.79) contributes via weighted fusion rather than a hard veto
+    # so out-of-domain portraits do not override strong real verdicts from EffNet/AI-Gen.
     if visual_score is not None and visual_score >= 0.60:
         fused = max(fused, 0.80 * visual_score + 0.20 * fused)
     if ai_gen_score is not None and ai_gen_score >= 0.60:
         fused = max(fused, 0.82 * ai_gen_score + 0.18 * fused)
-    if vit_fft_score is not None and vit_fft_score >= 0.65:
-        fused = max(fused, 0.72 * vit_fft_score + 0.28 * fused)
     if voice_fake_score is not None and voice_fake_score >= 0.70:
         fused = max(fused, 0.75 * voice_fake_score + 0.25 * fused)
     if lip_sync_score is not None and lip_sync_score <= 0.30:

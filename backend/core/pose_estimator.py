@@ -69,13 +69,22 @@ class WholeBodyPoseAnalyzer:
         except Exception:
             self.temporal_gru = None
 
-    def _score_temporal_gru(self, valid_coords: List[np.ndarray]) -> Optional[float]:
+    def _score_temporal_gru(
+        self, valid_coords: List[np.ndarray], valid_masks: Optional[List[np.ndarray]] = None
+    ) -> Optional[float]:
         if self.temporal_gru is None or len(valid_coords) < 3:
             return None
         try:
             import torch
             model, max_len = self.temporal_gru
             arr = np.stack(valid_coords, axis=0)
+            # Require visible shoulders in >=50% of frames; tight face-only crops collapse
+            # shoulder-width scaling and produce spurious 0.9999 out-of-distribution scores.
+            if valid_masks is not None and len(valid_masks) == len(valid_coords):
+                m_arr = np.stack(valid_masks, axis=0)
+                both_sh = m_arr[:, 5] & m_arr[:, 6]
+                if float(np.mean(both_sh)) < 0.50:
+                    return None
             sh_mid = (arr[:, 5:6, :] + arr[:, 6:7, :]) / 2.0
             sh_w = np.linalg.norm(arr[:, 5, :] - arr[:, 6, :], axis=-1)
             scale = float(max(np.median(sh_w), 0.10))
@@ -336,10 +345,14 @@ class WholeBodyPoseAnalyzer:
                 if jitter_per_joint[i] > jitter_index * 1.6 and jitter_per_joint[i] > 0.04
             ]
 
-            gru_score = self._score_temporal_gru(valid_coords)
+            gru_score = self._score_temporal_gru(valid_coords, valid_masks)
             if gru_score is not None:
                 pose_anomaly = gru_score
                 dynamics_model = "TemporalPoseBiGRU (Trained)"
+            elif not np.any(both_sh):
+                # Face-only clip without visible upper body: do not emit a fabricated body-pose score
+                pose_anomaly = None
+                dynamics_model = "Skipped (No Visible Shoulders)"
             else:
                 pose_anomaly = float(
                     np.clip(
