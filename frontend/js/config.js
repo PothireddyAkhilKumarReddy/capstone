@@ -3,13 +3,13 @@
  * Automatically uses same-origin when served locally or via ngrok.
  * When deployed separately on Vercel, set PROD_API_URL to your Render / HF Spaces backend URL.
  */
-// Apply saved theme immediately to avoid flashing on page load
+// Apply saved theme immediately to avoid flashing on page load (default: light)
 (() => {
   try {
     const saved = localStorage.getItem("posetrust-theme");
-    document.documentElement.setAttribute("data-theme", saved === "light" ? "light" : "dark");
+    document.documentElement.setAttribute("data-theme", saved === "dark" ? "dark" : "light");
   } catch (_) {
-    document.documentElement.setAttribute("data-theme", "dark");
+    document.documentElement.setAttribute("data-theme", "light");
   }
 })();
 

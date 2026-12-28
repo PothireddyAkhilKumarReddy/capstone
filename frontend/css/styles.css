@@ -735,18 +735,39 @@ body[data-verdict="warn"] {
   box-shadow: none;
 }
 
-/* ── Circular Theme Reveal (View Transitions API) ───────────────────────── */
-::view-transition-old(root),
-::view-transition-new(root) {
-  animation: none;
-  mix-blend-mode: normal;
-}
-::view-transition-new(root) {
-  animation: themeReveal 0.42s cubic-bezier(0.22, 1, 0.36, 1);
-}
-@keyframes themeReveal {
-  from { clip-path: circle(0% at var(--vt-x, 90%) var(--vt-y, 4%)); }
-  to   { clip-path: circle(150% at var(--vt-x, 90%) var(--vt-y, 4%)); }
+/* ── Silky Smooth Theme Cross-Fade (No Heavy View-Transition Clipping) ──── */
+html.theme-transitioning,
+html.theme-transitioning body,
+html.theme-transitioning body::before,
+html.theme-transitioning body::after,
+html.theme-transitioning .navbar,
+html.theme-transitioning .card,
+html.theme-transitioning .kpi-card,
+html.theme-transitioning .verdict-banner,
+html.theme-transitioning .dropzone,
+html.theme-transitioning .btn,
+html.theme-transitioning .badge,
+html.theme-transitioning .hash-box,
+html.theme-transitioning .tabs,
+html.theme-transitioning .tab-btn,
+html.theme-transitioning .nav-link,
+html.theme-transitioning .theme-toggle,
+html.theme-transitioning .artifact-card,
+html.theme-transitioning .stage-item,
+html.theme-transitioning .skeleton-canvas,
+html.theme-transitioning .forensic-table th,
+html.theme-transitioning .forensic-table td,
+html.theme-transitioning .footer,
+html.theme-transitioning select,
+html.theme-transitioning input,
+html.theme-transitioning details,
+html.theme-transitioning .toast-pill,
+html.theme-transitioning .sliding-pill {
+  transition:
+    background-color 0.36s cubic-bezier(0.22, 1, 0.36, 1),
+    color 0.28s cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 0.32s cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 0.36s cubic-bezier(0.22, 1, 0.36, 1) !important;
 }
 
 /* ── Clickable Hash Copy & Frosted Toast ────────────────────────────────── */

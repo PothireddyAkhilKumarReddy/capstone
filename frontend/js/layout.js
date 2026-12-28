@@ -2,7 +2,7 @@
  * PoseTrust — Shared Navigation, Liquid Glass Interactions, Sliding Pills & Toast
  */
 function getActiveTheme() {
-  return document.documentElement.getAttribute("data-theme") === "light" ? "light" : "dark";
+  return document.documentElement.getAttribute("data-theme") === "dark" ? "dark" : "light";
 }
 
 function getChartTheme() {
@@ -23,29 +23,26 @@ function updateThemeButton(btn) {
   btn.title = isLight ? "Switch to dark theme" : "Switch to light theme";
 }
 
-function applyTheme(theme, event) {
-  const next = theme === "light" ? "light" : "dark";
-  const commit = () => {
-    document.documentElement.setAttribute("data-theme", next);
-    try {
-      localStorage.setItem("posetrust-theme", next);
-    } catch (_) {}
-    updateThemeButton(document.getElementById("theme-toggle"));
-    window.dispatchEvent(new CustomEvent("posetrust:themechange", { detail: { theme: next } }));
-  };
+let _themeTransitionTimer = null;
+function applyTheme(theme) {
+  const next = theme === "dark" ? "dark" : "light";
+  const reduced = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const root = document.documentElement;
 
-  if (
-    document.startViewTransition &&
-    !window.matchMedia("(prefers-reduced-motion: reduce)").matches &&
-    event &&
-    typeof event.clientX === "number"
-  ) {
-    document.documentElement.style.setProperty("--vt-x", `${event.clientX}px`);
-    document.documentElement.style.setProperty("--vt-y", `${event.clientY}px`);
-    document.startViewTransition(commit);
-  } else {
-    commit();
+  if (!reduced) {
+    root.classList.add("theme-transitioning");
+    clearTimeout(_themeTransitionTimer);
+    _themeTransitionTimer = setTimeout(() => {
+      root.classList.remove("theme-transitioning");
+    }, 420);
   }
+
+  root.setAttribute("data-theme", next);
+  try {
+    localStorage.setItem("posetrust-theme", next);
+  } catch (_) {}
+  updateThemeButton(document.getElementById("theme-toggle"));
+  window.dispatchEvent(new CustomEvent("posetrust:themechange", { detail: { theme: next } }));
 }
 
 let _toastTimer = null;
@@ -213,8 +210,8 @@ function initLayout(activePage) {
     const toggleBtn = document.getElementById("theme-toggle");
     updateThemeButton(toggleBtn);
     window.addEventListener("posetrust:themechange", () => updateThemeButton(toggleBtn));
-    toggleBtn.addEventListener("click", (e) => {
-      applyTheme(getActiveTheme() === "light" ? "dark" : "light", e);
+    toggleBtn.addEventListener("click", () => {
+      applyTheme(getActiveTheme() === "light" ? "dark" : "light");
     });
 
     const navLinks = nav.querySelector(".nav-links");
