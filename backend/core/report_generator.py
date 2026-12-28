@@ -37,6 +37,20 @@ def _artifact_url_to_path(url: Optional[str]) -> Optional[Path]:
     return candidate if candidate.exists() else None
 
 
+def _draw_fitted_image(pdf: FPDF, img_path: Path, x: float, y: float, box_w: float, box_h: float) -> None:
+    """Draw an image strictly inside (box_w, box_h) preserving aspect ratio so nothing ever overlaps."""
+    img = cv2.imread(str(img_path))
+    if img is None or img.size == 0:
+        return
+    ih, iw = img.shape[:2]
+    scale = min(box_w / max(iw, 1), box_h / max(ih, 1))
+    dw = iw * scale
+    dh = ih * scale
+    dx = x + (box_w - dw) / 2.0
+    dy = y + (box_h - dh) / 2.0
+    pdf.image(str(img_path), x=dx, y=dy, w=dw, h=dh)
+
+
 def _render_timeline_png(scores, timestamps, out_path: Path) -> bool:
     """Render a crisp frame-by-frame timeline chart using OpenCV (no heavy matplotlib overhead)."""
     if not scores:
@@ -49,8 +63,11 @@ def _render_timeline_png(scores, timestamps, out_path: Path) -> bool:
     # Grid & axes
     for pct in (0, 25, 50, 75, 100):
         y = pad_t + int(ph * (1.0 - pct / 100.0))
-        color = (220, 140, 140) if pct == 50 else (218, 226, 236)
-        cv2.line(img, (pad_l, y), (w - pad_r, y), color, 1)
+        if pct == 50:
+            for dx in range(pad_l, w - pad_r, 12):
+                cv2.line(img, (dx, y), (min(dx + 7, w - pad_r), y), (80, 80, 220), 1)
+        else:
+            cv2.line(img, (pad_l, y), (w - pad_r, y), (218, 226, 236), 1)
         cv2.putText(img, f"{pct}%", (8, y + 4), cv2.FONT_HERSHEY_SIMPLEX, 0.4, (71, 85, 105), 1, cv2.LINE_AA)
 
     cv2.rectangle(img, (pad_l, pad_t), (w - pad_r, pad_t + ph), (203, 213, 225), 1)
@@ -78,10 +95,16 @@ def _render_timeline_png(scores, timestamps, out_path: Path) -> bool:
         dot_c = (68, 68, 239) if float(s) >= 0.5 else (129, 185, 16)
         cv2.circle(img, (x, y), 3, dot_c, -1, cv2.LINE_AA)
 
-    first_lbl = f"{timestamps[0]}s" if timestamps else "F1"
-    last_lbl = f"{timestamps[-1]}s" if timestamps else f"F{n}"
-    cv2.putText(img, first_lbl, (pad_l, h - 12), cv2.FONT_HERSHEY_SIMPLEX, 0.4, (71, 85, 105), 1, cv2.LINE_AA)
-    cv2.putText(img, last_lbl, (w - pad_r - 45, h - 12), cv2.FONT_HERSHEY_SIMPLEX, 0.4, (71, 85, 105), 1, cv2.LINE_AA)
+    if n == 1:
+        lbl = f"{timestamps[0]}s" if timestamps else "F1"
+        (lw, _), _ = cv2.getTextSize(lbl, cv2.FONT_HERSHEY_SIMPLEX, 0.4, 1)
+        cv2.putText(img, lbl, (pad_l + pw // 2 - lw // 2, h - 12), cv2.FONT_HERSHEY_SIMPLEX, 0.4, (71, 85, 105), 1, cv2.LINE_AA)
+    else:
+        first_lbl = f"{timestamps[0]}s" if timestamps else "F1"
+        last_lbl = f"{timestamps[-1]}s" if timestamps else f"F{n}"
+        cv2.putText(img, first_lbl, (pad_l, h - 12), cv2.FONT_HERSHEY_SIMPLEX, 0.4, (71, 85, 105), 1, cv2.LINE_AA)
+        (lw, _), _ = cv2.getTextSize(last_lbl, cv2.FONT_HERSHEY_SIMPLEX, 0.4, 1)
+        cv2.putText(img, last_lbl, (w - pad_r - lw, h - 12), cv2.FONT_HERSHEY_SIMPLEX, 0.4, (71, 85, 105), 1, cv2.LINE_AA)
     return bool(cv2.imwrite(str(out_path), img))
 
 
@@ -201,7 +224,9 @@ def generate_pdf_report(results: dict, output_path: str = None) -> bytes:
         pdf.set_fill_color(255, 251, 235)
         pdf.set_text_color(146, 64, 14)
         pdf.set_font("Helvetica", "B", 8.2)
-        warn_text = "DEGRADED / SAFE-MODE WARNING: " + "; ".join(_pdf_safe(r) for r in degraded_reasons)
+        warn_text = "DEGRADED / SAFE-MODE WARNING: " + "; ".join(
+            _pdf_safe(str(r).strip().rstrip(".")) for r in degraded_reasons if str(r).strip()
+        ) + "."
         pdf.multi_cell(0, 5, warn_text, border=1, fill=True, new_x="LMARGIN", new_y="NEXT")
 
     pdf.ln(3)
@@ -211,6 +236,11 @@ def generate_pdf_report(results: dict, output_path: str = None) -> bytes:
     audio = results.get("audio_analysis", {})
     q = results.get("quality_metrics", {})
     cov = pose.get("coverage") or {}
+
+    cov_pct = cov.get("coverage_percent")
+    cov_str = f"{cov_pct}%" if cov_pct is not None else "N/A"
+    face_cov = q.get("face_coverage_pct")
+    face_cov_str = f"{face_cov}%" if face_cov is not None else "N/A"
 
     for label, val in [
         ("Visual Combined Risk (EffNet + AI-Gen)", _fmt_pct(mods.get("visual"))),
@@ -223,8 +253,8 @@ def generate_pdf_report(results: dict, output_path: str = None) -> bytes:
         ("  - Voice Clone (Wav2Vec2)", _fmt_pct(audio.get("voice_deepfake_score"))),
         ("  - Lip-Voice Sync Score", _fmt_pct(audio.get("lip_sync_score"))),
         ("Frames Analyzed / Suspicious", f"{results.get('frames_analyzed', 0)} / {results.get('fake_frame_count', 0)}"),
-        ("Face Detector & Coverage", _pdf_safe(f"{(results.get('models_used') or {}).get('face_detector', 'N/A')} ({q.get('face_coverage_pct', 'N/A')}%)")),
-        ("Pose Backend & Keypoint Coverage", _pdf_safe(f"{pose.get('backend', 'N/A')} ({cov.get('coverage_percent', 'N/A')}%)")),
+        ("Face Detector & Coverage", _pdf_safe(f"{(results.get('models_used') or {}).get('face_detector', 'N/A')} ({face_cov_str})")),
+        ("Pose Backend & Keypoint Coverage", _pdf_safe(f"{pose.get('backend', 'N/A')} ({cov_str})")),
     ]:
         pdf.set_font("Helvetica", "B", 8.3)
         pdf.set_text_color(30, 41, 59)
@@ -272,14 +302,14 @@ def generate_pdf_report(results: dict, output_path: str = None) -> bytes:
             with tempfile.TemporaryDirectory() as td:
                 tl_path = Path(td) / "timeline.png"
                 if _render_timeline_png(frame_scores, frame_timestamps, tl_path):
-                    pdf.image(str(tl_path), x=10, w=190)
-                    pdf.ln(4)
+                    _draw_fitted_image(pdf, tl_path, 10, pdf.get_y(), 190, 50)
+                    pdf.set_y(pdf.get_y() + 53)
 
         pdf.section_title("6. VISUAL CROPS & 3-PANEL GRAD-CAM ATTRIBUTION (CLASS 1: MANIPULATION)")
         pdf.set_font("Helvetica", "I", 8)
         pdf.set_text_color(100, 116, 139)
-        pdf.cell(0, 5, "Warm regions indicate stronger positive influence on the Manipulation logit - not confirmed forged pixels.", new_x="LMARGIN", new_y="NEXT")
-        pdf.ln(2)
+        pdf.cell(0, 4.5, "Warm regions indicate stronger positive influence on the Manipulation logit - not confirmed forged pixels.", new_x="LMARGIN", new_y="NEXT")
+        pdf.ln(1.5)
 
         for idx in range(min(3, len(faces))):
             f_item = faces[idx]
@@ -287,50 +317,51 @@ def generate_pdf_report(results: dict, output_path: str = None) -> bytes:
             fp = _artifact_url_to_path(f_item.get("url"))
             rp = _artifact_url_to_path(hm_item.get("raw_url"))
             op = _artifact_url_to_path(hm_item.get("url"))
-            y_row = pdf.get_y()
-            if y_row > 235:
+            img_w = 42
+            img_h = 42
+            if pdf.get_y() + img_h + 11 > 272:
                 pdf.add_page()
-                y_row = pdf.get_y()
             pdf.set_font("Helvetica", "B", 8)
             pdf.set_text_color(30, 41, 59)
-            pdf.cell(0, 5, f"Frame {f_item.get('frame_idx', idx + 1)}  -  EffNet Score: {_fmt_pct(f_item.get('score'))}", new_x="LMARGIN", new_y="NEXT")
+            pdf.cell(0, 4.6, f"Frame {f_item.get('frame_idx', idx + 1)}  -  EffNet Score: {_fmt_pct(f_item.get('score'))}", new_x="LMARGIN", new_y="NEXT")
             y_img = pdf.get_y()
-            img_w = 52
             if fp:
-                pdf.image(str(fp), x=12, y=y_img, w=img_w)
+                _draw_fitted_image(pdf, fp, 16, y_img, img_w, img_h)
             if rp:
-                pdf.image(str(rp), x=78, y=y_img, w=img_w)
+                _draw_fitted_image(pdf, rp, 84, y_img, img_w, img_h)
             if op:
-                pdf.image(str(op), x=144, y=y_img, w=img_w)
-            pdf.set_y(y_img + img_w + 1)
+                _draw_fitted_image(pdf, op, 152, y_img, img_w, img_h)
+            pdf.set_y(y_img + img_h + 1)
             pdf.set_font("Helvetica", "", 7.5)
             pdf.set_text_color(100, 116, 139)
-            pdf.cell(66, 4, "Original Face Crop", align="C")
-            pdf.cell(66, 4, "Raw Activation Map", align="C")
-            pdf.cell(66, 4, "Grad-CAM Overlay", align="C", new_x="LMARGIN", new_y="NEXT")
-            pdf.ln(3)
+            pdf.set_x(16); pdf.cell(42, 4, "Original Face Crop", align="C")
+            pdf.set_x(84); pdf.cell(42, 4, "Raw Activation Map", align="C")
+            pdf.set_x(152); pdf.cell(42, 4, "Grad-CAM Overlay", align="C", new_x="LMARGIN", new_y="NEXT")
+            pdf.ln(2)
 
-    # ── Page 3: 2D FFT, 3-Panel Pose & Limitations ───────────────────────────
+    # ── Page 3: 2D FFT, 3-Panel Pose, Spectrogram & Limitations ──────────────
     fft_arts = (results.get("fft_analysis") or {}).get("artifacts") or []
     pose_orig = _artifact_url_to_path(pose.get("orig_url"))
     pose_over = _artifact_url_to_path(pose.get("overlay_url"))
     pose_skel = _artifact_url_to_path(pose.get("skeleton_url"))
+    audio_spec = _artifact_url_to_path((results.get("audio_analysis") or {}).get("spectrogram_url"))
 
     pdf.add_page()
     pdf.section_title("7. 2D FFT FREQUENCY-DOMAIN SPECTRA (128x128 HANN, 312-DIM)")
     if fft_arts:
         y_fft = pdf.get_y()
+        fft_h = 42 if audio_spec else 48
         for idx, fa in enumerate(fft_arts[:3]):
             ap = _artifact_url_to_path(fa.get("url"))
             if ap:
-                x_pos = 12 + idx * 66
-                pdf.image(str(ap), x=x_pos, y=y_fft, w=54)
-        pdf.set_y(y_fft + 56)
+                _draw_fitted_image(pdf, ap, 12 + idx * 66, y_fft, 54, fft_h)
+        pdf.set_y(y_fft + fft_h + 1.2)
         pdf.set_font("Helvetica", "", 7.5)
         pdf.set_text_color(100, 116, 139)
-        for fa in fft_arts[:3]:
-            pdf.cell(66, 4, f"Frame {fa.get('frame_idx')} ({_fmt_pct(fa.get('spectral_anomaly_score'))})", align="C")
-        pdf.ln(7)
+        for idx, fa in enumerate(fft_arts[:3]):
+            pdf.set_x(12 + idx * 66)
+            pdf.cell(54, 4, f"Frame {fa.get('frame_idx')} ({_fmt_pct(fa.get('spectral_anomaly_score'))})", align="C")
+        pdf.set_y(pdf.get_y() + (6 if audio_spec else 8))
     else:
         pdf.set_font("Helvetica", "I", 8.5)
         pdf.cell(0, 6, "No FFT spectrum artifacts were generated for this submission.", new_x="LMARGIN", new_y="NEXT")
@@ -339,25 +370,40 @@ def generate_pdf_report(results: dict, output_path: str = None) -> bytes:
     pdf.section_title("8. WHOLE-BODY POSE GEOMETRY (RTMW 133-KEYPOINT, 3-PANEL)")
     if pose_orig or pose_over or pose_skel:
         y_p = pdf.get_y()
+        pose_h = 45 if audio_spec else 54
         if pose_orig:
-            pdf.image(str(pose_orig), x=10, y=y_p, w=60)
+            _draw_fitted_image(pdf, pose_orig, 10, y_p, 60, pose_h)
         if pose_over:
-            pdf.image(str(pose_over), x=75, y=y_p, w=60)
+            _draw_fitted_image(pdf, pose_over, 75, y_p, 60, pose_h)
         if pose_skel:
-            pdf.image(str(pose_skel), x=140, y=y_p, w=60)
-        pdf.set_y(y_p + 48)
+            _draw_fitted_image(pdf, pose_skel, 140, y_p, 60, pose_h)
+        pdf.set_y(y_p + pose_h + 1.2)
         pdf.set_font("Helvetica", "", 7.5)
         pdf.set_text_color(100, 116, 139)
-        pdf.cell(65, 4, f"Original Frame {pose.get('frame_idx', '')}", align="C")
-        pdf.cell(65, 4, "Skeleton Overlay", align="C")
-        pdf.cell(60, 4, "Skeleton Representation", align="C", new_x="LMARGIN", new_y="NEXT")
-        pdf.ln(5)
+        pdf.set_x(10); pdf.cell(60, 4, f"Original Frame {pose.get('frame_idx', '')}", align="C")
+        pdf.set_x(75); pdf.cell(60, 4, "Skeleton Overlay", align="C")
+        pdf.set_x(140); pdf.cell(60, 4, "Skeleton Representation", align="C", new_x="LMARGIN", new_y="NEXT")
+        pdf.ln(3 if audio_spec else 5)
     else:
         pdf.set_font("Helvetica", "I", 8.5)
         pdf.cell(0, 6, "No whole-body pose overlay was generated (insufficient landmarks >= 0.4).", new_x="LMARGIN", new_y="NEXT")
         pdf.ln(3)
 
-    pdf.section_title("9. LIMITATIONS, UNCERTAINTY & ETHICAL BOUNDARY")
+    if audio_spec:
+        if pdf.get_y() + 38 > 272:
+            pdf.add_page()
+        pdf.section_title("9. AUDIO MEL-SPECTROGRAM (64-BAND, 0-8 kHz)")
+        y_sp = pdf.get_y()
+        _draw_fitted_image(pdf, audio_spec, 10, y_sp, 190, 28)
+        pdf.set_y(y_sp + 30)
+        pdf.ln(2)
+        lim_num = "10"
+    else:
+        lim_num = "9"
+
+    if pdf.get_y() + 42 > 276:
+        pdf.add_page()
+    pdf.section_title(f"{lim_num}. LIMITATIONS, UNCERTAINTY & ETHICAL BOUNDARY")
     pdf.set_font("Helvetica", "", 8.5)
     pdf.set_text_color(51, 65, 85)
     limitations = [

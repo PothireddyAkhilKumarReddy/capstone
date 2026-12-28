@@ -92,6 +92,7 @@ def analyze_audio_and_sync(
     mouth_motion_scores: Optional[List[float]] = None,
     lip_mar_series: Optional[List[Optional[float]]] = None,
     fps: float = 30.0,
+    spectrogram_out_path: Optional[str] = None,
 ) -> Dict[str, Any]:
     """
     Analyze video audio track (Wav2Vec2 voice-clone detection + acoustic stats)
@@ -148,8 +149,27 @@ def analyze_audio_and_sync(
                 "voice_deepfake_score": None,
                 "lip_sync_score": None,
                 "waveform": waveform,
+                "has_spectrogram": False,
                 "desync_segments": [],
             }
+
+        # Generate visual Mel-Spectrogram heatmap PNG only for active speech tracks
+        spectrogram_saved = False
+        if spectrogram_out_path:
+            try:
+                import cv2
+                mel = librosa.feature.melspectrogram(y=y, sr=sr, n_mels=64, fmax=min(8000, sr // 2))
+                mel_db = librosa.power_to_db(mel, ref=np.max)
+                mel_norm = cv2.normalize(mel_db, None, 0, 255, cv2.NORM_MINMAX).astype(np.uint8)
+                mel_flip = np.flipud(mel_norm)
+                mel_color = cv2.applyColorMap(mel_flip, cv2.COLORMAP_INFERNO)
+                mel_resized = cv2.resize(mel_color, (640, 200), interpolation=cv2.INTER_LINEAR)
+                Path_out = os.path.dirname(spectrogram_out_path)
+                if Path_out:
+                    os.makedirs(Path_out, exist_ok=True)
+                spectrogram_saved = bool(cv2.imwrite(spectrogram_out_path, mel_resized))
+            except Exception:
+                spectrogram_saved = False
 
         voice_fake_score = _predict_voice_deepfake(y, sr)
 
@@ -238,6 +258,7 @@ def analyze_audio_and_sync(
             "best_lag_ms": round((best_lag_frames / max(fps, 1.0)) * 1000.0, 1),
             "spectral_flatness": round(flatness_mean, 4),
             "waveform": waveform,
+            "has_spectrogram": spectrogram_saved,
             "desync_segments": desync_segments[:15],
         }
 

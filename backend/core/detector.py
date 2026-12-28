@@ -31,6 +31,7 @@ from .pose_estimator import WholeBodyPoseAnalyzer
 from .audio_analyzer import analyze_audio_and_sync
 from .ai_gen_detector import predict_ai_generated_rgb
 from .fusion import fuse_modalities
+from .metadata_inspector import inspect_media_metadata
 from .telemetry import emit_event
 
 STORAGE_ARTIFACTS_DIR = Path(__file__).resolve().parent.parent / "storage" / "artifacts"
@@ -425,12 +426,21 @@ class DeepfakeDetector:
         audio_result: Dict[str, Any] = {"available": False, "audio_anomaly_score": None}
         if is_video and enable_audio:
             notify(86, "audio_sync", "Running Wav2Vec2 speech forensics & lip-voice sync...")
+            spec_dir = STORAGE_ARTIFACTS_DIR / evidence_id
+            spec_dir.mkdir(parents=True, exist_ok=True)
+            spec_file = spec_dir / "audio_spectrogram.png"
             audio_result = analyze_audio_and_sync(
                 file_path,
                 mouth_motion_scores=mouth_motion_scores,
                 lip_mar_series=lip_mar_series if lip_mar_series else None,
                 fps=float(video_meta.get("fps") or 30.0),
+                spectrogram_out_path=str(spec_file),
             )
+            if audio_result.get("available") and audio_result.get("has_spectrogram") and spec_file.exists():
+                audio_result["spectrogram_url"] = f"/artifacts/{evidence_id}/audio_spectrogram.png"
+
+        # ── Supporting Metadata / EXIF / C2PA Inspection ──────────────────────
+        metadata_info = inspect_media_metadata(file_path, is_video=is_video)
 
         # ── Frame Quality & NT-1/NT-2/NT-4 Degraded-Mode Evaluation ───────────
         checked_q = max(len(sharpness_values), 1)
@@ -547,6 +557,7 @@ class DeepfakeDetector:
             },
             "pose_analysis": pose_result,
             "audio_analysis": audio_result,
+            "metadata_info": metadata_info,
             "analysis_time_seconds": elapsed,
             "integrity_status": self.integrity,
             "models_used": {

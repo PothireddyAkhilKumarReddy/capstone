@@ -56,16 +56,18 @@ document.addEventListener("DOMContentLoaded", async () => {
                     <td class="mono" style="color:var(--text-id);">${API.escapeHtml(item.evidence_id)}</td>
                     <td>
                       <div>${API.escapeHtml(item.file_name)}</div>
-                      ${item.is_duplicate ? `<span class="badge badge-warn" style="font-size:0.68rem;">Duplicate</span>` : ""}
+                      ${item.is_duplicate ? `<span class="badge badge-warn" style="font-size:0.68rem; margin-top:0.28rem;">Duplicate</span>` : ""}
                     </td>
                     <td>${badge}</td>
                     <td class="mono">${pct(item.overall_score)}</td>
                     <td class="mono">${pct(item.visual_score)}</td>
                     <td class="mono">${pct(item.pose_score)}</td>
                     <td class="mono">${pct(item.audio_score)}</td>
-                    <td style="display:flex; gap:0.4rem;">
-                      <a href="results.html?id=${encodeURIComponent(item.evidence_id)}" class="btn btn-secondary" style="padding:0.35rem 0.7rem; font-size:0.78rem;">View</a>
-                      <button class="btn btn-danger del-btn" data-id="${API.escapeHtml(item.evidence_id)}" style="padding:0.35rem 0.65rem; font-size:0.78rem;">🗑️</button>
+                    <td>
+                      <div class="table-actions">
+                        <a href="results.html?id=${encodeURIComponent(item.evidence_id)}" class="btn btn-secondary" style="padding:0.35rem 0.7rem; font-size:0.78rem;">View</a>
+                        <button class="btn btn-danger del-btn" data-id="${API.escapeHtml(item.evidence_id)}" style="padding:0.35rem 0.65rem; font-size:0.78rem;">🗑️</button>
+                      </div>
                     </td>
                   </tr>
                 `;
@@ -95,6 +97,7 @@ document.addEventListener("DOMContentLoaded", async () => {
           const targetId = btn.dataset.id;
           if (!confirm(`Delete record ${targetId}?`)) return;
           await API.deleteEvidence(targetId);
+          if (typeof showToast === "function") showToast(`Deleted ${targetId}`);
           selected.delete(targetId);
           updateCompareBtn();
           load();

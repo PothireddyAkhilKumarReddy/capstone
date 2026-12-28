@@ -8,7 +8,7 @@ document.addEventListener("DOMContentLoaded", async () => {
         const el = document.getElementById("home-kpi-auc");
         const lb = document.getElementById("home-kpi-auc-label");
         if (el) el.textContent = Number(auc).toFixed(4);
-        if (lb && n) lb.textContent = `O2 Clean ROC-AUC (n=${n})`;
+        if (lb && n) lb.textContent = `O2 Clean ROC-AUC (n=${Number(n).toLocaleString()})`;
       }
     })
     .catch(() => {});
@@ -41,7 +41,11 @@ document.addEventListener("DOMContentLoaded", async () => {
                   ? `<span class="badge badge-fake">⚠️ Potential Manipulation</span>`
                   : item.outcome === "No Strong Indication"
                   ? `<span class="badge badge-real">✅ No Strong Indication</span>`
-                  : `<span class="badge badge-warn">⏳ ${API.escapeHtml(item.outcome || "Pending")}</span>`;
+                  : item.outcome === "Inconclusive / Degraded Quality"
+                  ? `<span class="badge badge-warn">⚠️ Inconclusive / Degraded Quality</span>`
+                  : item.outcome
+                  ? `<span class="badge badge-warn">⚠️ ${API.escapeHtml(item.outcome)}</span>`
+                  : `<span class="badge badge-warn">⏳ Pending</span>`;
               const score = item.overall_score != null ? `${(item.overall_score * 100).toFixed(1)}%` : "—";
               return `
                 <tr>

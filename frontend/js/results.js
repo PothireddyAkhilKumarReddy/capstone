@@ -38,20 +38,24 @@ document.addEventListener("DOMContentLoaded", async () => {
   document.getElementById("btn-pdf").href = API.url(`/api/report/${data.evidence_id}/pdf`);
   document.getElementById("btn-json").href = API.url(`/api/report/${data.evidence_id}/json`);
 
-  // Verdict Banner
+  // Verdict Banner & Verdict-Reactive Aurora
   const banner = document.getElementById("verdict-banner");
   const outcome = data.outcome || "Insufficient Evidence";
   if (outcome === "Potential Manipulation") {
     banner.classList.add("fake");
+    document.body.setAttribute("data-verdict", "fake");
     document.getElementById("verdict-text").textContent = "⚠️ POTENTIAL MANIPULATION";
   } else if (outcome === "No Strong Indication") {
     banner.classList.add("real");
+    document.body.setAttribute("data-verdict", "real");
     document.getElementById("verdict-text").textContent = "✅ NO STRONG INDICATION OF MANIPULATION";
   } else if (outcome === "Inconclusive / Degraded Quality") {
     banner.classList.add("warn");
+    document.body.setAttribute("data-verdict", "warn");
     document.getElementById("verdict-text").textContent = "⚠️ INCONCLUSIVE / DEGRADED QUALITY";
   } else {
     banner.classList.add("warn");
+    document.body.setAttribute("data-verdict", "warn");
     document.getElementById("verdict-text").textContent = "⚠️ INSUFFICIENT EVIDENCE";
   }
   document.getElementById("verdict-sub").textContent =
@@ -103,6 +107,36 @@ document.addEventListener("DOMContentLoaded", async () => {
   const activeCharts = [];
   const ct = getChartTheme();
 
+  // Interactive Video Seek Player (for video evidence)
+  const vidWrap = document.getElementById("timeline-video-wrap");
+  const vidPlayer = document.getElementById("evidence-video-player");
+  const seekHint = document.getElementById("timeline-seek-hint");
+  const chipsEl = document.getElementById("interval-chips");
+  const seekTo = (sec) => {
+    if (!vidPlayer || data.media_type !== "video") return;
+    const t = Math.max(0, Number(sec) || 0);
+    vidPlayer.currentTime = t;
+    vidPlayer.play().catch(() => {});
+  };
+  if (data.media_type === "video" && data.media_url && vidWrap && vidPlayer) {
+    vidPlayer.src = API.url(data.media_url);
+    vidWrap.style.display = "block";
+    if (seekHint) seekHint.style.display = "inline";
+    const intervals = data.suspicious_intervals || [];
+    if (intervals.length && chipsEl) {
+      chipsEl.innerHTML = intervals
+        .slice(0, 6)
+        .map(
+          (iv) =>
+            `<button type="button" class="interval-chip mono" data-sec="${Number(iv.start_sec) || 0}">⚠ ${Number(iv.start_sec).toFixed(1)}s–${Number(iv.end_sec).toFixed(1)}s (${(iv.peak_score * 100).toFixed(0)}%)</button>`
+        )
+        .join("");
+      chipsEl.querySelectorAll(".interval-chip").forEach((ch) => {
+        ch.addEventListener("click", () => seekTo(ch.dataset.sec));
+      });
+    }
+  }
+
   // Timeline Chart
   const frameScores = data.frame_scores || [];
   const frameTimestamps = data.frame_timestamps || [];
@@ -130,6 +164,12 @@ document.addEventListener("DOMContentLoaded", async () => {
     },
     options: {
       animation: denseTimeline ? false : { duration: 250 },
+      onClick: (_, elements) => {
+        if (elements && elements.length && data.media_type === "video") {
+          const i = elements[0].index;
+          if (frameTimestamps[i] != null) seekTo(frameTimestamps[i]);
+        }
+      },
       scales: {
         y: { min: 0, max: 100, grid: { color: ct.grid }, ticks: { color: ct.ticks } },
         x: { grid: { display: false }, ticks: { color: ct.ticks } },
@@ -139,10 +179,16 @@ document.addEventListener("DOMContentLoaded", async () => {
   }));
 
   // Radar Chart
+  const radarLabel = (name, val) => (val == null ? `${name} (N/A)` : name);
   const radarChart = new Chart(document.getElementById("radar-chart"), {
     type: "radar",
     data: {
-      labels: ["Visual Forensics", "Spectral (2D FFT)", "Pose Dynamics", "Audio & Lip-Sync"],
+      labels: [
+        radarLabel("Visual Forensics", mods.visual),
+        radarLabel("Spectral (2D FFT)", mods.spectral),
+        radarLabel("Pose Dynamics", mods.pose),
+        radarLabel("Audio & Lip-Sync", mods.audio),
+      ],
       datasets: [
         {
           label: "Anomaly Score (%)",
@@ -174,20 +220,79 @@ document.addEventListener("DOMContentLoaded", async () => {
   });
   activeCharts.push(radarChart);
 
-  // Tabs
+  // Reusable Draggable Before / After Glass Slider
+  function mountCompareSlider(targetEl, beforeUrl, afterUrl, beforeLabel, afterLabel, wide = false) {
+    if (!targetEl || !beforeUrl || !afterUrl) return;
+    targetEl.innerHTML = `
+      <div class="compare-slider-wrap">
+        <div class="compare-slider ${wide ? "wide" : ""}">
+          <img src="${API.url(beforeUrl)}" alt="${API.escapeHtml(beforeLabel)}" draggable="false" />
+          <img src="${API.url(afterUrl)}" class="compare-after" alt="${API.escapeHtml(afterLabel)}" draggable="false" />
+          <div class="compare-divider"></div>
+          <div class="compare-handle">⇄</div>
+          <span class="compare-tag left">${API.escapeHtml(beforeLabel)}</span>
+          <span class="compare-tag right">${API.escapeHtml(afterLabel)}</span>
+        </div>
+        <div class="compare-hint">← Drag handle to compare before &amp; after →</div>
+      </div>
+    `;
+    const slider = targetEl.querySelector(".compare-slider");
+    const afterImg = targetEl.querySelector(".compare-after");
+    const divider = targetEl.querySelector(".compare-divider");
+    const handle = targetEl.querySelector(".compare-handle");
+    let dragging = false;
+    const setPct = (clientX) => {
+      const rect = slider.getBoundingClientRect();
+      const pct = Math.max(0, Math.min(100, ((clientX - rect.left) / Math.max(rect.width, 1)) * 100));
+      afterImg.style.clipPath = `inset(0 0 0 ${pct}%)`;
+      divider.style.left = `${pct}%`;
+      handle.style.left = `${pct}%`;
+    };
+    slider.addEventListener("pointerdown", (e) => {
+      dragging = true;
+      slider.setPointerCapture(e.pointerId);
+      setPct(e.clientX);
+    });
+    slider.addEventListener("pointermove", (e) => {
+      if (dragging) setPct(e.clientX);
+    });
+    const stop = () => { dragging = false; };
+    slider.addEventListener("pointerup", stop);
+    slider.addEventListener("pointercancel", stop);
+  }
+
+  // Tabs with Sliding Frosted Active Pill
+  const tabsBar = document.querySelector(".tabs");
+  const moveTabPill = typeof attachSlidingPill === "function"
+    ? attachSlidingPill(tabsBar, ".tab-btn", ".tab-btn.active")
+    : null;
   document.querySelectorAll(".tab-btn").forEach((btn) => {
     btn.addEventListener("click", () => {
       document.querySelectorAll(".tab-btn").forEach((b) => b.classList.remove("active"));
       document.querySelectorAll(".tab-panel").forEach((p) => p.classList.remove("active"));
       btn.classList.add("active");
       document.getElementById(btn.dataset.tab).classList.add("active");
+      if (moveTabPill) moveTabPill(btn);
     });
   });
 
-  // Tab 1: Visual & 3-Panel Grad-CAM (Original | Raw Heatmap | Overlay + Download)
+  // Tab 1: Visual & 3-Panel Grad-CAM (Before/After Slider + All Flagged Crops)
   const visualGrid = document.getElementById("visual-grid");
   const faces = data.face_artifacts || [];
   const heatmaps = data.heatmap_artifacts || [];
+  if (faces.length && heatmaps.length) {
+    let bestIdx = 0;
+    faces.forEach((f, i) => { if ((f.score || 0) > (faces[bestIdx].score || 0)) bestIdx = i; });
+    if (heatmaps[bestIdx] && heatmaps[bestIdx].url) {
+      mountCompareSlider(
+        document.getElementById("gradcam-slider-mount"),
+        faces[bestIdx].url,
+        heatmaps[bestIdx].url,
+        `Original · F${faces[bestIdx].frame_idx}`,
+        `Grad-CAM Overlay · ${(faces[bestIdx].score * 100).toFixed(1)}%`
+      );
+    }
+  }
   if (!faces.length) {
     visualGrid.innerHTML = `<p style="color:var(--text-muted);">No faces detected in sampled frames.</p>`;
   } else {
@@ -305,6 +410,14 @@ document.addEventListener("DOMContentLoaded", async () => {
         document.getElementById("btn-pose-json").style.display = "none";
       }
       pWrap.style.display = "block";
+      mountCompareSlider(
+        document.getElementById("pose-slider-mount"),
+        pose.orig_url,
+        pose.overlay_url,
+        `Original Frame · F${pose.frame_idx || ""}`,
+        "133-KP Skeleton Overlay",
+        true
+      );
     }
     const cov = pose.coverage || {};
     const dyn = pose.dynamics || {};
@@ -398,9 +511,12 @@ document.addEventListener("DOMContentLoaded", async () => {
   // Tab 4: Audio & Lip-Sync
   const audio = data.audio_analysis || {};
   const audioContent = document.getElementById("audio-content");
+  const audioCanvas = document.getElementById("audio-chart");
   if (!audio.available) {
-    audioContent.innerHTML = `<p style="color:var(--text-secondary);">Audio analysis unavailable: ${API.escapeHtml(audio.reason || "No speech/audio stream (image or silent/ambient video).")}</p>`;
+    if (audioCanvas) audioCanvas.style.display = "none";
+    audioContent.innerHTML = `<p style="color:var(--text-secondary); margin:0;">Audio analysis unavailable: ${API.escapeHtml(audio.reason || "No speech/audio stream (image or silent/ambient video).")}</p>`;
   } else {
+    if (audioCanvas) audioCanvas.style.display = "block";
     const vFake = audio.voice_deepfake_score != null ? `${(audio.voice_deepfake_score * 100).toFixed(1)}%` : "N/A";
     const lipSync = audio.lip_sync_score != null ? `${(audio.lip_sync_score * 100).toFixed(1)}%` : "N/A";
     const audioRisk = audio.audio_anomaly_score != null ? `${(audio.audio_anomaly_score * 100).toFixed(1)}%` : "N/A";
@@ -430,6 +546,14 @@ document.addEventListener("DOMContentLoaded", async () => {
       <p style="font-size:0.82rem; color:var(--text-muted); margin:0;">
         Lip-sync source: <span class="mono">${API.escapeHtml(audio.lip_sync_source || "mouth_roi")}</span> · Audio model: <span class="mono">${API.escapeHtml(audio.audio_model || "Acoustic")}</span> · Duration: ${audio.duration_seconds}s
       </p>
+      ${
+        audio.spectrogram_url
+          ? `<div style="margin-top:0.85rem;">
+               <div class="kpi-label" style="margin-bottom:0.25rem;">Mel-Spectrogram Heatmap (64-band, 0–8 kHz)</div>
+               <img src="${API.url(audio.spectrogram_url)}" alt="Audio Mel-Spectrogram" class="spectrogram-img" loading="lazy" decoding="async" />
+             </div>`
+          : ""
+      }
     `;
     activeCharts.push(new Chart(document.getElementById("audio-chart"), {
       type: "line",
@@ -473,24 +597,44 @@ document.addEventListener("DOMContentLoaded", async () => {
         ch.options.scales.r.pointLabels.color = t.pointLabels;
       }
       ch.options.plugins.legend.labels.color = t.legend;
+      ch.resize();
       ch.update("none");
     });
   });
 
-  // Tab 5: Chain of Custody
+  // Tab 5: Chain of Custody + EXIF / C2PA Supporting Metadata
+  const meta = data.metadata_info || {};
+  const metaRows = [];
+  if (meta.format) metaRows.push(`<li><strong>Format:</strong> <span class="mono">${API.escapeHtml(meta.format)}</span></li>`);
+  if (meta.camera_make || meta.camera_model) metaRows.push(`<li><strong>Camera:</strong> ${API.escapeHtml([meta.camera_make, meta.camera_model].filter(Boolean).join(" "))}</li>`);
+  if (meta.software) metaRows.push(`<li><strong>Software Tag:</strong> ${API.escapeHtml(meta.software)}</li>`);
+  if (meta.datetime_original) metaRows.push(`<li><strong>Captured:</strong> <span class="mono">${API.escapeHtml(meta.datetime_original)}</span></li>`);
+  metaRows.push(`<li><strong>EXIF Present:</strong> ${meta.has_exif ? "Yes" : "No (stripped or absent)"}</li>`);
+  metaRows.push(`<li><strong>C2PA / JUMBF Marker:</strong> ${meta.has_c2pa_marker ? `<span class="badge badge-warn">Detected</span>` : "None found"}</li>`);
+  if (meta.ai_marker_hits && meta.ai_marker_hits.length) {
+    metaRows.push(`<li><strong>AI-Keyword Hints:</strong> <span class="mono">${meta.ai_marker_hits.map((h) => API.escapeHtml(h)).join(", ")}</span></li>`);
+  }
+
   document.getElementById("custody-content").innerHTML = `
     <div class="grid-2" style="gap:1.25rem;">
       <div>
-        <div class="kpi-label" style="margin-bottom:0.35rem;">Primary Evidence SHA-256</div>
-        <div class="hash-box" style="margin-bottom:1rem;">${API.escapeHtml(data.file_hash || "N/A")}</div>
-        <div class="kpi-label" style="margin-bottom:0.35rem;">Report Integrity Digest (SHA-256)</div>
-        <div class="hash-box">${API.escapeHtml(data.report_hash || "N/A")}</div>
+        <div class="kpi-label" style="margin-bottom:0.35rem;">Primary Evidence SHA-256 <span class="hash-hint">(click to copy)</span></div>
+        <div class="hash-box" style="margin-bottom:1rem;" title="Click to copy SHA-256">${API.escapeHtml(data.file_hash || "N/A")}</div>
+        <div class="kpi-label" style="margin-bottom:0.35rem;">Report Integrity Digest (SHA-256) <span class="hash-hint">(click to copy)</span></div>
+        <div class="hash-box" style="margin-bottom:1rem;" title="Click to copy SHA-256">${API.escapeHtml(data.report_hash || "N/A")}</div>
+        <div class="kpi-label" style="margin-bottom:0.4rem;">Supporting EXIF &amp; Provenance Metadata</div>
+        <ul style="margin:0; padding-left:1.2rem; color:var(--text-secondary); font-size:0.86rem;">
+          ${metaRows.join("")}
+        </ul>
+        <p style="font-size:0.78rem; color:var(--text-muted); margin:0.5rem 0 0;">
+          ${API.escapeHtml(meta.note || "Supporting metadata only; social platforms routinely strip EXIF headers.")}
+        </p>
       </div>
       <div>
         <div class="kpi-label" style="margin-bottom:0.5rem;">Models &amp; Pipeline Metadata</div>
         <ul style="margin:0; padding-left:1.2rem; color:var(--text-secondary); font-size:0.88rem;">
           ${Object.entries(data.models_used || {})
-            .map(([k, v]) => `<li><strong>${API.escapeHtml(k)}:</strong> ${API.escapeHtml(v)}</li>`)
+            .map(([k, v]) => `<li><strong>${API.escapeHtml(k)}:</strong> ${API.escapeHtml(typeof v === "object" && v !== null ? JSON.stringify(v) : v)}</li>`)
             .join("")}
         </ul>
       </div>

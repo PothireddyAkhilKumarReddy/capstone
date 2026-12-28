@@ -90,7 +90,7 @@ document.addEventListener("DOMContentLoaded", () => {
       }
 
       const preview = document.getElementById("media-preview");
-      const mediaUrl = API.url(rec.media_url);
+      const mediaUrl = API.escapeHtml(API.url(rec.media_url));
       if (rec.media_type === "video") {
         preview.innerHTML = `<video src="${mediaUrl}" controls style="width:100%; max-height:280px; display:block;"></video>`;
       } else {
@@ -165,7 +165,7 @@ document.addEventListener("DOMContentLoaded", () => {
           if (job.status === "completed") {
             stopped = true;
             setTimeout(() => {
-              window.location.href = `results.html?id=${currentEvidence.evidence_id}`;
+              window.location.href = `results.html?id=${encodeURIComponent(currentEvidence.evidence_id)}`;
             }, 300);
             return;
           }
