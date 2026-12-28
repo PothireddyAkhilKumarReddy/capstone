@@ -18,6 +18,7 @@ backend/storage/artifacts/*
 backend/storage/posetrust.db
 backend/storage/posetrust.db-wal
 backend/storage/posetrust.db-shm
+backend/storage/logs/
 
 # OS / IDE clutter
 .DS_Store

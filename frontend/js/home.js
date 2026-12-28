@@ -33,7 +33,7 @@ document.addEventListener("DOMContentLoaded", async () => {
               const score = item.overall_score != null ? `${(item.overall_score * 100).toFixed(1)}%` : "—";
               return `
                 <tr>
-                  <td class="mono" style="color:#a5b4fc;">${API.escapeHtml(item.evidence_id)}</td>
+                  <td class="mono" style="color:var(--text-id);">${API.escapeHtml(item.evidence_id)}</td>
                   <td>${API.escapeHtml(item.file_name)}</td>
                   <td style="text-transform:uppercase;color:var(--text-secondary);">${API.escapeHtml(item.media_type)}</td>
                   <td>${badge}</td>

@@ -1,0 +1,152 @@
+{
+  "generated_at": "2026-12-28T05:16:12.728958+00:00",
+  "config": {
+    "config_version": "2.1.0",
+    "max_upload_mb": 500,
+    "min_fullframe_ai_side": 192,
+    "min_reliable_side": 180,
+    "min_sharpness_laplacian": 25.0,
+    "uncertainty_disagreement_gap": 0.55,
+    "strict_model_integrity": true,
+    "api_only": false
+  },
+  "kpi4_unsafe_or_failed_count": 0,
+  "kpi6_secure_recovery_30_trials": {
+    "trials": 30,
+    "failures": 0,
+    "p50_ms": 47.0,
+    "p95_ms": 62.0,
+    "p99_ms": 62.71
+  },
+  "checks": {
+    "NT-1_disagreement_guardrail": {
+      "passed": true,
+      "expected": "Disagreement flagged & safe escalation",
+      "observed": {
+        "overall_fake_probability": 0.8328,
+        "confidence": 0.8328,
+        "outcome": "Potential Manipulation",
+        "degraded": false,
+        "degraded_reasons": [],
+        "uncertainty_flags": [
+          "effnet_vs_aigen_disagreement",
+          "visual_vs_audio_disagreement"
+        ],
+        "fusion_mode": "weighted_heuristic",
+        "modality_weights": {
+          "visual": 0.535,
+          "spectral": 0.093,
+          "pose": 0.163,
+          "audio": 0.209
+        }
+      }
+    },
+    "NT-2_compression_lowres_degraded": {
+      "passed": true,
+      "expected": "Inconclusive / Degraded Quality (conf <= 0.45)",
+      "observed": {
+        "quality": {
+          "width": 124,
+          "height": 152,
+          "sharpness": 0.0,
+          "brightness": 0.0,
+          "is_low_res": true,
+          "is_blurry": true,
+          "degraded": true
+        },
+        "fusion": {
+          "overall_fake_probability": 0.0668,
+          "confidence": 0.45,
+          "outcome": "Inconclusive / Degraded Quality",
+          "degraded": true,
+          "degraded_reasons": [
+            "Low resolution 124x152 (<180px)"
+          ],
+          "uncertainty_flags": [],
+          "fusion_mode": "weighted_heuristic",
+          "modality_weights": {
+            "visual": 0.676,
+            "spectral": 0.118,
+            "pose": 0.206
+          }
+        }
+      }
+    },
+    "NT-3_arms_race_reencoding": {
+      "passed": true,
+      "expected": "Re-encoded artifact contained cleanly",
+      "observed": {
+        "quality": {
+          "width": 160,
+          "height": 160,
+          "sharpness": 254.44,
+          "brightness": 67.3,
+          "is_low_res": true,
+          "is_blurry": false,
+          "degraded": true
+        },
+        "outcome": "Inconclusive / Degraded Quality"
+      }
+    },
+    "NT-4_model_tamper_detection": {
+      "passed": true,
+      "expected": "verified=False, degraded=True on SHA-256 mismatch",
+      "observed": {
+        "verified": false,
+        "degraded": true,
+        "manifest_version": "1.0.0",
+        "checks": {
+          "weights.pth": {
+            "exists": true,
+            "match": false,
+            "required": true,
+            "expected_sha256": "0000000000000000...",
+            "actual_sha256": "d31f6f59bf97597d..."
+          }
+        },
+        "issues": [
+          "SHA-256 mismatch detected for weights.pth (possible tamper or unpinned update)"
+        ]
+      }
+    },
+    "NT-5_recovery_security_state": {
+      "passed": true,
+      "expected": "Stale running job marked failed on recovery",
+      "observed": {
+        "recovered": 1,
+        "status": "failed"
+      }
+    },
+    "FR-4_contracts_hash_and_multipage_pdf": {
+      "passed": true,
+      "pdf_bytes": 19087,
+      "hash_deterministic": true
+    },
+    "live_model_sha256_integrity": {
+      "passed": true,
+      "observed": {
+        "verified": true,
+        "degraded": false,
+        "manifest_version": "1.0.0",
+        "checks": {
+          "efficientnet_deepfake.pth": {
+            "exists": true,
+            "match": true,
+            "required": true,
+            "expected_sha256": "2abbab69c5d08447...",
+            "actual_sha256": "2abbab69c5d08447..."
+          },
+          "face_detection_yunet_2023mar.onnx": {
+            "exists": true,
+            "match": true,
+            "required": false,
+            "expected_sha256": "8f2383e4dd3cfbb4...",
+            "actual_sha256": "8f2383e4dd3cfbb4..."
+          }
+        },
+        "issues": []
+      }
+    }
+  },
+  "all_passed": true
+}

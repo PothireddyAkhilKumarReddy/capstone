@@ -3,6 +3,7 @@ PoseTrust — Evidence Intake & SHA-256 Duplicate Detection Routes
 """
 
 import hashlib
+import os
 import uuid
 from pathlib import Path
 from fastapi import APIRouter, File, HTTPException, UploadFile
@@ -16,6 +17,8 @@ UPLOADS_DIR.mkdir(parents=True, exist_ok=True)
 
 ALLOWED_IMAGE_EXT = {".jpg", ".jpeg", ".png", ".bmp", ".webp"}
 ALLOWED_VIDEO_EXT = {".mp4", ".avi", ".mov", ".mkv", ".webm"}
+MAX_UPLOAD_MB = int(os.environ.get("POSETRUST_MAX_UPLOAD_MB", "500"))
+MAX_UPLOAD_BYTES = MAX_UPLOAD_MB * 1024 * 1024
 
 
 @router.post("/upload")
@@ -47,6 +50,11 @@ async def upload_evidence(file: UploadFile = File(...)):
                 sha256_obj.update(chunk)
                 f.write(chunk)
                 total_bytes += len(chunk)
+                if total_bytes > MAX_UPLOAD_BYTES:
+                    raise HTTPException(
+                        status_code=413,
+                        detail=f"File exceeds maximum allowed size ({MAX_UPLOAD_MB} MB).",
+                    )
 
         if total_bytes == 0:
             tmp_path.unlink(missing_ok=True)

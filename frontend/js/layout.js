@@ -1,6 +1,38 @@
 /**
- * PoseTrust — Shared Navigation & Engine Status Pill
+ * PoseTrust — Shared Navigation & Light/Dark Theme Toggle
  */
+function getActiveTheme() {
+  return document.documentElement.getAttribute("data-theme") === "light" ? "light" : "dark";
+}
+
+function getChartTheme() {
+  const isLight = getActiveTheme() === "light";
+  return {
+    ticks: isLight ? "#475569" : "#94a3b8",
+    grid: isLight ? "rgba(15, 23, 42, 0.08)" : "rgba(148, 163, 184, 0.12)",
+    legend: isLight ? "#0f172a" : "#e2e8f0",
+    pointLabels: isLight ? "#334155" : "#cbd5e1",
+  };
+}
+
+function updateThemeButton(btn) {
+  if (!btn) return;
+  const isLight = getActiveTheme() === "light";
+  btn.innerHTML = isLight ? `<span>🌙</span><span>Dark</span>` : `<span>☀️</span><span>Light</span>`;
+  btn.setAttribute("aria-label", isLight ? "Switch to dark theme" : "Switch to light theme");
+  btn.title = isLight ? "Switch to dark theme" : "Switch to light theme";
+}
+
+function applyTheme(theme) {
+  const next = theme === "light" ? "light" : "dark";
+  document.documentElement.setAttribute("data-theme", next);
+  try {
+    localStorage.setItem("posetrust-theme", next);
+  } catch (_) {}
+  updateThemeButton(document.getElementById("theme-toggle"));
+  window.dispatchEvent(new CustomEvent("posetrust:themechange", { detail: { theme: next } }));
+}
+
 function initLayout(activePage) {
   const nav = document.getElementById("navbar-mount");
   if (nav) {
@@ -30,13 +62,16 @@ function initLayout(activePage) {
               )
               .join("")}
           </nav>
-          <div id="engine-status" class="status-pill">
-            <span class="dot"></span>
-            <span>Connecting...</span>
-          </div>
+          <button id="theme-toggle" class="theme-toggle" type="button"></button>
         </div>
       </header>
     `;
+
+    const toggleBtn = document.getElementById("theme-toggle");
+    updateThemeButton(toggleBtn);
+    toggleBtn.addEventListener("click", () => {
+      applyTheme(getActiveTheme() === "light" ? "dark" : "light");
+    });
   }
 
   const footer = document.getElementById("footer-mount");
@@ -47,21 +82,4 @@ function initLayout(activePage) {
       </footer>
     `;
   }
-
-  // Check backend health
-  API.health()
-    .then((data) => {
-      const el = document.getElementById("engine-status");
-      if (!el) return;
-      el.classList.remove("offline");
-      el.innerHTML = data.model_loaded
-        ? `<span class="dot"></span><span>Engine Online</span>`
-        : `<span class="dot"></span><span>API Online (No .pth)</span>`;
-    })
-    .catch(() => {
-      const el = document.getElementById("engine-status");
-      if (!el) return;
-      el.classList.add("offline");
-      el.innerHTML = `<span class="dot"></span><span>Backend Offline</span>`;
-    });
 }

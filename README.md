@@ -9,11 +9,11 @@
 
 PoseTrust separates its **Python FastAPI ML Backend** (`backend/`) from its **6-Page Forensic Web UI** (`frontend/`):
 
-- **Visual Stream:** MTCNN / OpenCV Haar face detection + fine-tuned **EfficientNet-B0** (face-swaps) + **CommunityForensics ViT** (`buildborderless/CommunityForensics-DeepfakeDet-ViT`, AI portraits) + **Grad-CAM** attribution heatmaps
-- **Spectral Stream:** **128×128 Hann-windowed 2D FFT** (`312-dim` descriptors + spectrum heatmap) + optional **ViT-B/16** (`768-dim` spatial embeddings)
-- **Whole-Body Pose Stream:** **RTMW / RTMLib Lightweight (`133-keypoint`)** landmark extraction + **Temporal Pose Dynamics** (confidence-masked jitter, frozen limbs, head-shoulder sync) + interactive **HTML5 Canvas skeleton player**
+- **Visual Stream:** **YuNet (ONNX)** / MTCNN / Haar face detection + fine-tuned **EfficientNet-B0** (face-swaps) + **CommunityForensics ViT** (`buildborderless/CommunityForensics-DeepfakeDet-ViT`, AI portraits) + **3-panel Grad-CAM** attribution (`Original | Raw Heatmap | Overlay`)
+- **Spectral Stream:** **128×128 Hann-windowed 2D FFT** (`312-dim` descriptors + spectrum heatmap) + optional **ViT-B/16** (`768-dim`) & trained `vit_fft_fusion.joblib` (`1,080-dim`)
+- **Whole-Body Pose Stream:** **RTMW / RTMLib Lightweight (`133-keypoint`)** + **3-panel pose overlay & PNG/JSON export** + **Temporal Pose Dynamics** (confidence-masked jitter, frozen limbs, head-shoulder sync) + interactive **HTML5 Canvas skeleton player**
 - **Audio & Lip-Sync Stream:** **Wav2Vec2** voice-clone detection + lag-swept **RTMW 20-point Lip-Aperture (MAR)** vs speech energy sync
-- **Forensics & Custody:** **SHA-256** evidence hashing, duplicate detection, SQLite registry, side-by-side comparison, and **PDF forensic reports**
+- **Forensics, Custody & CYBER-05 Safety:** **SHA-256** streaming upload (`500 MB` cap), duplicate detection, **model SHA-256 integrity checks (`NT-4`)**, **low-res/blur degraded-mode guardrails (`NT-1`/`NT-2`)**, telemetry logs, **multi-page visual PDF reports**, and automated **O2/acceptance harnesses** (`backend/eval_o2_reference.py`, `tests/run_acceptance.py`)
 
 📖 See [ARCHITECTURE_AND_MODELS.md](ARCHITECTURE_AND_MODELS.md) for a detailed explanation of every model and how SHA-256 works.
 

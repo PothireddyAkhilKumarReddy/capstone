@@ -10,11 +10,13 @@ Analyzes temporal consistency across frames:
   - Anatomical keypoint coverage (at confidence threshold 0.4 per report Table 7.6)
 """
 
+from pathlib import Path
 from typing import Any, Dict, List, Optional
 import cv2
 import numpy as np
 
 CONF_THRESHOLD = 0.4
+POSE_GRU_PATH = Path(__file__).resolve().parent.parent / "models" / "pose_temporal_gru.pth"
 
 # Standard 17 COCO body skeleton edges for Canvas rendering
 BODY_EDGES = [
@@ -37,7 +39,60 @@ class WholeBodyPoseAnalyzer:
         self.backend_name = "none"
         self.wholebody = None
         self.mp_pose = None
+        self.temporal_gru = None
         self._init_backend()
+        self._init_temporal_gru()
+
+    def _init_temporal_gru(self) -> None:
+        """Optionally load trained TemporalPoseBiGRU weights when placed in backend/models/."""
+        if not POSE_GRU_PATH.exists():
+            return
+        try:
+            import torch
+            import torch.nn as nn
+
+            class _BiGRU(nn.Module):
+                def __init__(self, input_dim: int = 68, hidden_dim: int = 64, num_layers: int = 2, dropout: float = 0.25):
+                    super().__init__()
+                    self.gru = nn.GRU(input_dim, hidden_dim, num_layers=num_layers, batch_first=True, bidirectional=True, dropout=dropout)
+                    self.head = nn.Sequential(nn.Linear(hidden_dim * 2, 64), nn.ReLU(inplace=True), nn.Dropout(dropout), nn.Linear(64, 1))
+
+                def forward(self, x):
+                    out, _ = self.gru(x)
+                    return self.head(out.mean(dim=1))
+
+            ckpt = torch.load(str(POSE_GRU_PATH), map_location="cpu", weights_only=False)
+            m = _BiGRU(input_dim=int(ckpt.get("input_dim", 68)))
+            m.load_state_dict(ckpt["model_state_dict"])
+            m.eval()
+            self.temporal_gru = (m, int(ckpt.get("max_len", 60)))
+        except Exception:
+            self.temporal_gru = None
+
+    def _score_temporal_gru(self, valid_coords: List[np.ndarray]) -> Optional[float]:
+        if self.temporal_gru is None or len(valid_coords) < 3:
+            return None
+        try:
+            import torch
+            model, max_len = self.temporal_gru
+            arr = np.stack(valid_coords, axis=0)
+            sh_mid = (arr[:, 5:6, :] + arr[:, 6:7, :]) / 2.0
+            sh_w = np.linalg.norm(arr[:, 5, :] - arr[:, 6, :], axis=-1)
+            scale = float(max(np.median(sh_w), 0.10))
+            norm_xy = (arr - sh_mid) / scale
+            vel_xy = np.diff(norm_xy, axis=0, prepend=norm_xy[:1])
+            feats = np.concatenate([norm_xy, vel_xy], axis=-1).reshape(len(norm_xy), 68)
+            if len(feats) >= max_len:
+                feats = feats[np.linspace(0, len(feats) - 1, max_len, dtype=int)]
+            else:
+                padded = np.zeros((max_len, 68), dtype=np.float32)
+                padded[: len(feats)] = feats
+                feats = padded
+            with torch.no_grad():
+                prob = float(torch.sigmoid(model(torch.from_numpy(feats).unsqueeze(0))).item())
+            return round(prob, 4)
+        except Exception:
+            return None
 
     def _init_backend(self) -> None:
         # 1. Try RTMLib Wholebody Lightweight (133 keypoints, >3x faster on CPU)
@@ -281,15 +336,21 @@ class WholeBodyPoseAnalyzer:
                 if jitter_per_joint[i] > jitter_index * 1.6 and jitter_per_joint[i] > 0.04
             ]
 
-            pose_anomaly = float(
-                np.clip(
-                    0.45 * min(jitter_index * 3.0, 1.0)
-                    + 0.35 * frozen_score
-                    + 0.20 * (1.0 - head_shoulder_sync),
-                    0.05,
-                    0.95,
+            gru_score = self._score_temporal_gru(valid_coords)
+            if gru_score is not None:
+                pose_anomaly = gru_score
+                dynamics_model = "TemporalPoseBiGRU (Trained)"
+            else:
+                pose_anomaly = float(
+                    np.clip(
+                        0.45 * min(jitter_index * 3.0, 1.0)
+                        + 0.35 * frozen_score
+                        + 0.20 * (1.0 - head_shoulder_sync),
+                        0.05,
+                        0.95,
+                    )
                 )
-            )
+                dynamics_model = "Confidence-Masked Trajectory Heuristic"
 
             dynamics = {
                 "frames_with_pose": len(valid_coords),
@@ -297,6 +358,7 @@ class WholeBodyPoseAnalyzer:
                 "frozen_limb_score": round(frozen_score, 4),
                 "head_shoulder_sync": round(head_shoulder_sync, 4),
                 "flagged_joints": flagged,
+                "scoring_mode": dynamics_model,
             }
         else:
             # Static image or <3 frames: landmark extraction only (no temporal dynamics to score)
@@ -310,6 +372,48 @@ class WholeBodyPoseAnalyzer:
             "dynamics": dynamics,
             "skeleton_frames": skeleton_frames,
             "edges": BODY_EDGES,
+        }
+
+    def render_pose_panels(
+        self, frame_bgr: np.ndarray, pose: Optional[Dict[str, Any]]
+    ) -> Optional[Dict[str, np.ndarray]]:
+        """Render 3 forensic pose panels: original, skeleton overlay on frame, and skeleton-only."""
+        if frame_bgr is None or pose is None or not pose.get("keypoints_norm"):
+            return None
+        orig_rgb = cv2.cvtColor(frame_bgr, cv2.COLOR_BGR2RGB)
+        h, w = orig_rgb.shape[:2]
+        # Ensure readable panel resolution even on tight low-res clips
+        scale = max(1, int(round(360 / max(min(h, w), 1))))
+        if scale > 1 and max(h, w) * scale <= 960:
+            disp_rgb = cv2.resize(orig_rgb, (w * scale, h * scale), interpolation=cv2.INTER_CUBIC)
+        else:
+            disp_rgb = orig_rgb.copy()
+        dh, dw = disp_rgb.shape[:2]
+
+        overlay_rgb = disp_rgb.copy()
+        skeleton_rgb = np.full((dh, dw, 3), (7, 9, 15), dtype=np.uint8)
+        kps = pose["keypoints_norm"]
+        line_t = max(2, min(4, dw // 180))
+        pt_r = max(3, min(6, dw // 120))
+
+        for a, b in BODY_EDGES:
+            if a < len(kps) and b < len(kps) and kps[a][2] > 0.25 and kps[b][2] > 0.25:
+                p1 = (int(kps[a][0] * dw), int(kps[a][1] * dh))
+                p2 = (int(kps[b][0] * dw), int(kps[b][1] * dh))
+                cv2.line(overlay_rgb, p1, p2, (6, 182, 212), line_t, cv2.LINE_AA)
+                cv2.line(skeleton_rgb, p1, p2, (6, 182, 212), line_t, cv2.LINE_AA)
+
+        for x_n, y_n, conf in kps:
+            if conf > 0.25:
+                pt = (int(x_n * dw), int(y_n * dh))
+                color = (99, 102, 241) if conf >= CONF_THRESHOLD else (245, 158, 11)
+                cv2.circle(overlay_rgb, pt, pt_r, color, -1, cv2.LINE_AA)
+                cv2.circle(skeleton_rgb, pt, pt_r, color, -1, cv2.LINE_AA)
+
+        return {
+            "original": disp_rgb,
+            "overlay": overlay_rgb,
+            "skeleton": skeleton_rgb,
         }
 
     def analyze_frames(self, frames_bgr: List[np.ndarray]) -> Dict[str, Any]:

@@ -25,6 +25,18 @@ const API = {
     return res.json();
   },
 
+  async getModels() {
+    const res = await fetch(this.url("/api/models"));
+    if (!res.ok) throw new Error("Failed to load model details");
+    return res.json();
+  },
+
+  async getSystemStatus() {
+    const res = await fetch(this.url("/api/system/status"));
+    if (!res.ok) throw new Error("Failed to load system status");
+    return res.json();
+  },
+
   async uploadEvidence(file) {
     const fd = new FormData();
     fd.append("file", file);

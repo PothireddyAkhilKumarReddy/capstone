@@ -1,80 +1,58 @@
-# 🛡️ PoseTrust — System Architecture, Models & Forensic Reference
+# 🛡️ PoseTrust — System Architecture, Models & Forensic Reference (`v2.1.0`)
 
 > **Project:** Explainable Audio-Visual Deepfake Detection Using Whole-Body Pose Dynamics for Forensic Video Authentication  
 > **Portal Use-Case ID:** `KLCAP-2026-CYBER-05` · **Team:** Batch B-105 · **KL University CSE**
 
 ---
 
-## 1. Complete Model Inventory — What Each Model Does
+## 1. Complete Model Inventory — What Each Component Does
 
-PoseTrust combines **multiple specialized models** because no single model catches every type of synthetic media (face-swaps, AI diffusion images, voice clones, and lip-sync dubbing each leave different traces).
+PoseTrust combines **specialized visual, spectral, geometric, audio, and cryptographic modules** because no single detector catches every manipulation type (face-swaps, AI diffusion images, voice clones, and lip-sync dubbing).
 
 | # | Component / Model | File in Repo | What It Actually Does |
 |---|---|---|---|
-| **1** | **MTCNN + OpenCV Haar Fallback** (`facenet-pytorch`) | [backend/core/face_detector.py](file:///c:/Users/akhil/OneDrive/Documents/capstone/backend/core/face_detector.py) | Detects and crops faces (`224×224` RGB) with relaxed confidence thresholding (`>=0.85` / `>=0.70`) and automatic OpenCV Haar cascade fallback on blurry video frames. |
-| **2** | **EfficientNet-B0** (Trained on Celeb-DF v2, `backend/models/efficientnet_deepfake.pth`) | [backend/core/deepfake_model.py](file:///c:/Users/akhil/OneDrive/Documents/capstone/backend/core/deepfake_model.py) | **Primary Face-Swap Classifier.** Fine-tuned CNN that detects subtle facial texture, skin-blending boundary seams, and warping artifacts typical of face-swap deepfakes. Runs in batches of 32 faces across **100% of video frames (zero skip)**. |
-| **3** | **CommunityForensics AI-Generation Detector** (`buildborderless/CommunityForensics-DeepfakeDet-ViT`) | [backend/core/ai_gen_detector.py](file:///c:/Users/akhil/OneDrive/Documents/capstone/backend/core/ai_gen_detector.py) | **Full-Frame AI Synthesis Detector (CVPR 2025).** ViT-Small trained across 4,803 generators to catch Gemini/Midjourney/SDXL synthesis. Runs ONLY on unmodified full frames with `min(side) >= 192px` so resized sub-crops or tiny compressed video crops don't trigger resampling false positives. |
-| **4** | **Grad-CAM** (`grad-cam`, `BinaryClassifierOutputTarget(1)`) | [backend/core/gradcam.py](file:///c:/Users/akhil/OneDrive/Documents/capstone/backend/core/gradcam.py) | **Visual Explainability (XAI).** Hooks into `EfficientNet-B0.backbone.conv_head` gradients targeting the **Manipulation (class 1)** logit to highlight facial regions driving forgery predictions on peak suspicious frames. |
-| **5** | **2D FFT Spectral Analyzer** (`128×128` Hann-Windowed FFT) | [backend/core/fft_analyzer.py](file:///c:/Users/akhil/OneDrive/Documents/capstone/backend/core/fft_analyzer.py) | **Frequency-Domain Forensics.** Converts face crops to `128×128` grayscale, subtracts the mean, applies a 2D Hann window, and computes the logarithmic 2D Fast Fourier Transform `S(u,v) = log(1 + |F(u,v)|)`. Extracts **312 spectral features** (`32` radial + `12` angular + `4` band-energy + `8` global stats + `256` pooled `16×16`) and exports a visual 2D spectrum heatmap. |
-| **6** | **ViT-B/16 Spatial Feature Extractor** (`timm`, optional toggle) | [backend/core/vit_extractor.py](file:///c:/Users/akhil/OneDrive/Documents/capstone/backend/core/vit_extractor.py) | **Patch-Based Spatial Embedding.** Splits a `224×224` face into `196` patches (`16×16`) and extracts a `768`-dim transformer embedding that pairs with the `312`-dim FFT vector (`1,080`-dim Spatial-Frequency Fusion). |
-| **7** | **RTMW / RTMLib Lightweight Pose Estimator** (ONNX Runtime, `133` keypoints) | [backend/core/pose_estimator.py](file:///c:/Users/akhil/OneDrive/Documents/capstone/backend/core/pose_estimator.py) | **Whole-Body & Lip Geometry.** Extracts **133 landmarks per person** (`17` body, `6` feet, `68` facial/lip, `42` hands) in `lightweight` ONNX mode at ~5 FPS keyframes (>3× faster per frame). Measures anatomical coverage, feeds **20 lip landmarks** into lip-sync analysis, and drives the interactive HTML5 Canvas skeleton player. |
-| **8** | **Temporal Pose Dynamics Analyzer** (Confidence-Masked Trajectory Analysis) | [backend/core/pose_estimator.py](file:///c:/Users/akhil/OneDrive/Documents/capstone/backend/core/pose_estimator.py) | **Motion Consistency.** Masks out unseen/low-confidence (`<0.4`) limbs so headshot crops don't pollute limb stats, normalizes visible keypoints by shoulder/head scale, and flags **joint jitter**, **frozen upper-body limbs**, and **head-shoulder desynchronization**. *(Disabled for single static images.)* |
-| **9** | **Wav2Vec2 Audio Deepfake Classifier** (`mo-thecreator/Deepfake-audio-detection`) | [backend/core/audio_analyzer.py](file:///c:/Users/akhil/OneDrive/Documents/capstone/backend/core/audio_analyzer.py) | **Speech & Voice-Clone Forensics.** Extracts mono `16 kHz` audio via `ffmpeg` and classifies speech segments to detect AI-cloned, TTS, or spliced voices when someone alters what a speaker says. |
-| **10** | **Lag-Swept Lip-Voice Sync Engine** (`librosa` + RTMW Lip Aperture MAR) | [backend/core/audio_analyzer.py](file:///c:/Users/akhil/OneDrive/Documents/capstone/backend/core/audio_analyzer.py) | **Audio-Visual Synchronization.** Computes normalized Mouth Aspect Ratio (MAR) from RTMW's inner/outer lip landmarks and cross-correlates lip opening velocity against speech RMS energy across frame lag offsets `[-3 .. +3]`, flagging lag shifts and speech-during-closed-lips segments. |
-| **11** | **Multimodal Fusion Engine** | [backend/core/fusion.py](file:///c:/Users/akhil/OneDrive/Documents/capstone/backend/core/fusion.py) | Combines active streams (`Visual`, `Spectral`, `Pose`, `Audio`) with strong-evidence safeguards (so a clear face-swap, AI portrait, cloned voice, or severe lip desync isn't masked by neutral streams) into `Potential Manipulation`, `No Strong Indication`, or `Insufficient Evidence`. |
+| **1** | **YuNet (ONNX) + MTCNN + Haar Fallback** | [backend/core/face_detector.py](file:///c:/Users/akhil/OneDrive/Documents/capstone/backend/core/face_detector.py) | Fast CPU face detection (`face_detection_yunet_2023mar.onnx`, largest-face-first tracking, MTCNN fallback, OpenCV Haar on supported builds) + **Laplacian blur/resolution quality checks (`NT-2`)**. |
+| **2** | **EfficientNet-B0** (`backend/models/efficientnet_deepfake.pth`) | [backend/core/deepfake_model.py](file:///c:/Users/akhil/OneDrive/Documents/capstone/backend/core/deepfake_model.py) | **Primary Face-Swap Classifier.** Batched (`32`/pass) across **100% of video frames (zero skip)**. SHA-256 pinned in `backend/models/model_manifest.json`. |
+| **3** | **CommunityForensics ViT** (`buildborderless/CommunityForensics-DeepfakeDet-ViT`) | [backend/core/ai_gen_detector.py](file:///c:/Users/akhil/OneDrive/Documents/capstone/backend/core/ai_gen_detector.py) | **Full-Frame AI Synthesis Detector (CVPR 2025).** Detects Gemini/Midjourney/SDXL synthesis on **unmodified full frames (`min(side) ≥ 192px`)** to avoid crop-resampling false positives. |
+| **4** | **Grad-CAM 3-Panel** (`grad-cam`, class `1`) | [backend/core/gradcam.py](file:///c:/Users/akhil/OneDrive/Documents/capstone/backend/core/gradcam.py) | **Visual Explainability (XAI).** Hooks `backbone.conv_head` targeting the **Manipulation (class 1)** logit and exports **Original Face · Raw Activation Map · Overlay** (with PNG download). |
+| **5** | **2D FFT Spectral Analyzer** (`128×128` Hann-Windowed FFT) | [backend/core/fft_analyzer.py](file:///c:/Users/akhil/OneDrive/Documents/capstone/backend/core/fft_analyzer.py) | Extracts **312 spectral features** (`32` radial + `12` angular + `4` band energy + `8` global stats + `256` pooled `16×16`) and renders 2D spectrum heatmaps. |
+| **6** | **ViT-B/16 Spatial Extractor & `vit_fft_fusion.joblib`** | [backend/core/vit_extractor.py](file:///c:/Users/akhil/OneDrive/Documents/capstone/backend/core/vit_extractor.py) | Optional `768`-dim patch embedding combined with `312`-dim FFT (`1,080`-dim). Automatically loads trained `StandardScaler + LogisticRegression` when exported from Colab. |
+| **7** | **RTMW / RTMLib Lightweight** (`133` keypoints) | [backend/core/pose_estimator.py](file:///c:/Users/akhil/OneDrive/Documents/capstone/backend/core/pose_estimator.py) | Extracts `133` keypoints (`17` body, `6` foot, `68` face/lip, `42` hands) at ~5 FPS keyframes (`97 ms/f`), renders **3-panel Pose evidence (`Original | Overlay | Skeleton Only`) + PNG/JSON downloads**, and feeds 20 lip landmarks to lip-sync. |
+| **8** | **Temporal Pose Dynamics / Optional BiGRU** | [backend/core/pose_estimator.py](file:///c:/Users/akhil/OneDrive/Documents/capstone/backend/core/pose_estimator.py) | Confidence-masked trajectory heuristic (`jitter_index`, `frozen_limb_score`, `head_shoulder_sync`). Auto-upgrades to trained **`TemporalPoseBiGRU`** when `backend/models/pose_temporal_gru.pth` is produced via [training/train_pose_temporal.py](file:///c:/Users/akhil/OneDrive/Documents/capstone/training/train_pose_temporal.py). |
+| **9** | **Wav2Vec2 Voice Deepfake Classifier** (`mo-thecreator/Deepfake-audio-detection`) | [backend/core/audio_analyzer.py](file:///c:/Users/akhil/OneDrive/Documents/capstone/backend/core/audio_analyzer.py) | Mono `16 kHz` speech deepfake detection (up to 3 × 6s chunks), gated by active speech energy so quiet/ambient hums never trigger false alarms. |
+| **10** | **Lag-Swept Lip-Voice Sync Engine** | [backend/core/audio_analyzer.py](file:///c:/Users/akhil/OneDrive/Documents/capstone/backend/core/audio_analyzer.py) | Interpolates RTMW 20-pt Mouth Aspect Ratio (`MAR`) and cross-correlates lip opening velocity vs. RMS energy across `[-3 .. +3]` frame lags. |
+| **11** | **Multimodal Fusion + Safe Degraded Mode** | [backend/core/fusion.py](file:///c:/Users/akhil/OneDrive/Documents/capstone/backend/core/fusion.py) | Combines active streams (auto-upgrades to calibrated meta-model `multimodal_fusion.joblib` when trained via [training/train_multimodal_fusion.py](file:///c:/Users/akhil/OneDrive/Documents/capstone/training/train_multimodal_fusion.py)), enforces **`NT-1` disagreement flags** and **`NT-2` `Inconclusive / Degraded Quality` (`conf ≤ 0.45`)** on low-res/blurry inputs. |
 
 ---
 
-## 2. What SHA-256 Does in PoseTrust (Forensic Integrity & Chain of Custody)
+## 2. Cryptographic Integrity, SHA-256 & `CYBER-05` Security Controls
 
-Every file submitted to PoseTrust passes through **SHA-256 cryptographic hashing** ([backend/routes/evidence.py](file:///c:/Users/akhil/OneDrive/Documents/capstone/backend/routes/evidence.py) & [backend/core/hash_utils.py](file:///c:/Users/akhil/OneDrive/Documents/capstone/backend/core/hash_utils.py)):
-
-1. **Unique Evidence Fingerprinting:**
-   - When an image or video is uploaded, FastAPI computes a **64-character hexadecimal SHA-256 digest** of the exact raw bytes (`hashlib.sha256(content).hexdigest()`), and assigns an Evidence ID (e.g. `PT-9408BD1A-FDF8`).
-   - Even changing **1 single pixel or 1 byte** in the file produces a completely different SHA-256 hash.
-2. **Automatic Duplicate Evidence Detection:**
-   - Before saving a new record, PoseTrust queries the SQLite `evidence_records` table (`idx_evidence_sha256`) for any previously registered submission with the identical SHA-256 hash.
-   - If found, the UI immediately badges the upload as **`Duplicate of PT-XXXX`**, preventing redundant confusion and linking straight to the prior record.
-3. **Immutable Evidence Separation:**
-   - Original uploaded media is stored untouched in `backend/storage/uploads/`, completely separate from derived artifacts (face crops, Grad-CAM heatmaps, FFT spectra in `backend/storage/artifacts/`) and SQLite metadata (`backend/storage/posetrust.db`).
-4. **Report Integrity Digest:**
-   - When an investigation completes, PoseTrust computes a second SHA-256 digest (`report_hash`) over the deterministic verdict, scores, timestamp, and input file hash, and embeds both hashes into the downloadable **Forensic PDF Report** ([backend/core/report_generator.py](file:///c:/Users/akhil/OneDrive/Documents/capstone/backend/core/report_generator.py)).
-5. **Forensic Boundary (Important for Viva / Presentation):**
-   - **SHA-256 proves file integrity and traceability** (that the analyzed file matches the uploaded bytes and hasn't been tampered with after submission). **SHA-256 alone does NOT prove whether a video's content is real or deepfaked** — that is what the ML pipeline evaluates.
+- **Streaming Evidence Hashing ([evidence.py](file:///c:/Users/akhil/OneDrive/Documents/capstone/backend/routes/evidence.py)):** Computes SHA-256 incrementally in `1 MB` chunks (`500 MB` cap, HTTP `413` on overflow), detects duplicates via SQLite index `idx_evidence_sha256`, and keeps original media separate from derived artifacts.
+- **Model Integrity Pinning ([config.py](file:///c:/Users/akhil/OneDrive/Documents/capstone/backend/config.py), [model_manifest.json](file:///c:/Users/akhil/OneDrive/Documents/capstone/backend/models/model_manifest.json)):** Verifies SHA-256 checksums of `efficientnet_deepfake.pth` and `face_detection_yunet_2023mar.onnx` on startup (`NT-4`); mismatches trigger fail-secure degraded mode without crashing.
+- **Crash Recovery & Telemetry ([database.py](file:///c:/Users/akhil/OneDrive/Documents/capstone/backend/db/database.py), [telemetry.py](file:///c:/Users/akhil/OneDrive/Documents/capstone/backend/core/telemetry.py)):** `lifespan` marks interrupted jobs as `failed` (`NT-5`), measures startup recovery via `time.monotonic()`, and emits structured JSONL events to `backend/storage/logs/telemetry.jsonl`.
+- **Report Integrity Digest ([report_generator.py](file:///c:/Users/akhil/OneDrive/Documents/capstone/backend/core/report_generator.py)):** Generates a **3-page visual forensic PDF** embedding metadata, outcome, degraded alerts, quality metrics, SHA-256 custody hashes, timeline chart, 3-panel Grad-CAM, 2D FFT spectra, 3-panel Pose overlay, and limitations.
+- **Forensic Boundary:** SHA-256 proves byte-level integrity *after intake*; it does **not** prove authenticity of the original recording.
 
 ---
 
-## 3. End-to-End Architecture & Data Flow
+## 3. End-to-End Architecture & Verification Scripts
 
 ```
-User Browser (frontend/ — 6-Page Forensic Studio)
-   │
-   ├─► 1. POST /api/evidence/upload
-   │       └─► Computes SHA-256, checks SQLite duplicates, preserves raw file, returns Evidence ID
-   │
-   ├─► 2. POST /api/analyze/{evidence_id}  (Background Task)
-   │       ├─► Streams 100% of frames sequentially (zero frame skip)
-   │       ├─► MTCNN / OpenCV Haar -> Face crops -> Batched EfficientNet-B0 + Grad-CAM (Class 1)
-   │       ├─► CommunityForensics ViT (unmodified full frames >= 192px)
-   │       ├─► 128×128 Hann-Windowed 2D FFT -> 312-dim + spectrum PNG
-   │       ├─► RTMW Lightweight -> 133 keypoints (~5 FPS) + Confidence-Masked Pose Dynamics + 20-pt Lip MAR
-   │       ├─► ffmpeg + librosa + Wav2Vec2 -> Voice Deepfake + Lag-Swept Lip-Sync
-   │       └─► Fusion Engine -> Saves JSON results + report_hash to SQLite
-   │
-   ├─► 3. GET /api/jobs/{job_id}       (Live 5-stage progress polling)
-   ├─► 4. GET /api/results/{id}        (Dashboard: Timeline, Radar, Grad-CAM, FFT, Canvas Skeleton, Audio)
-   ├─► 5. GET /api/history & /compare  (SQLite Evidence Registry + 2-way comparison)
-   └─► 6. GET /api/report/{id}/pdf     (Downloadable Forensic PDF Report)
+frontend/ (6-page studio, Light/Dark Slate & Indigo theme, Chart.js, Canvas)
+   ├─► POST /api/evidence/upload     (1 MB chunked SHA-256 + duplicate check + 500 MB cap)
+   ├─► POST /api/analyze/{id}        (Zero-skip face scan, YuNet, quality checks, 3-panel artifacts)
+   ├─► GET  /api/jobs/{job_id}       (Live progress polling)
+   ├─► GET  /api/results/{id}        (3-panel Grad-CAM/Pose, FFT, Audio, Timeline, Radar, Custody)
+   ├─► GET  /api/report/{id}/pdf     (3-page visual forensic PDF report)
+   ├─► GET  /api/models              (Live checkpoint metadata + 10-component specs)
+   └─► GET  /api/system/status       (Config schema, SHA-256 integrity, recovery ms, telemetry)
 ```
 
----
-
-## 4. Tech Stack & Folder Map
-
-- **Backend (`backend/`, 100% Python):** FastAPI, Uvicorn, SQLite3, PyTorch, `timm`, `facenet-pytorch`, `grad-cam`, `transformers`, `rtmlib`, `onnxruntime`, `librosa`, `opencv-python-headless`, `fpdf2`
-- **Frontend (`frontend/`, Zero Streamlit):** HTML5, CSS3 (centralized theme tokens in [styles.css](file:///c:/Users/akhil/OneDrive/Documents/capstone/frontend/css/styles.css)), Vanilla ES6 JavaScript, Chart.js 4, HTML5 Canvas
-- **Training (`training/`):** [train_colab.ipynb](file:///c:/Users/akhil/OneDrive/Documents/capstone/training/train_colab.ipynb) (Google Colab T4 GPU notebook with JPEG/downscale compression degradation & multi-dataset support)
-- **Deployment & Sharing:**
-  - Local: `cd backend && python -m uvicorn main:app` → `http://127.0.0.1:8000`
-  - Team Sharing: `python share_ngrok.py` (tunnels port `8000`)
-  - Cloud: `frontend/` on **Vercel** (`vercel.json`) + `backend/` on **Hugging Face Spaces / Render** (`Dockerfile`, `render.yaml`)
+### Verification & Training Entry Points
+- **O2 Reference Check (`FR-2`):** `python backend/eval_o2_reference.py`
+- **CYBER-05 Acceptance & `NT-1..NT-5` (`D5`):** `python tests/run_acceptance.py`
+- **Live API Integration & Contracts:** `python tests/test_api_integration.py`
+- **Face-Swap + O3 Unseen-Method + ViT+FFT Training (Colab T4):** [training/train_colab.ipynb](file:///c:/Users/akhil/OneDrive/Documents/capstone/training/train_colab.ipynb)
+- **Optional CP-II Temporal Pose BiGRU Trainer:** [training/train_pose_temporal.py](file:///c:/Users/akhil/OneDrive/Documents/capstone/training/train_pose_temporal.py)
+- **Optional CP-II Calibrated Fusion Trainer:** [training/train_multimodal_fusion.py](file:///c:/Users/akhil/OneDrive/Documents/capstone/training/train_multimodal_fusion.py)
+- **CYBER-05 Checklist, KPI-2 Rubric & Operating Guide:** [docs/CYBER-05_CHECKLIST_AND_RUBRIC.md](file:///c:/Users/akhil/OneDrive/Documents/capstone/docs/CYBER-05_CHECKLIST_AND_RUBRIC.md), [docs/OPERATING_GUIDE.md](file:///c:/Users/akhil/OneDrive/Documents/capstone/docs/OPERATING_GUIDE.md)

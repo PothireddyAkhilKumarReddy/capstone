@@ -1,0 +1,17 @@
+{
+  "schema_version": "1.0.0",
+  "models": {
+    "efficientnet_deepfake.pth": {
+      "sha256": "2abbab69c5d084472f6c6efd93849b715ddaa2eed685e51891746bf45d91998e",
+      "size_bytes": 52525390,
+      "role": "Primary face-swap binary classifier (EfficientNet-B0)",
+      "required": true
+    },
+    "face_detection_yunet_2023mar.onnx": {
+      "sha256": "8f2383e4dd3cfbb4553ea8718107fc0423210dc964f9f4280604804ed2552fa4",
+      "size_bytes": 232589,
+      "role": "Primary fast CPU face detector (OpenCV YuNet)",
+      "required": false
+    }
+  }
+}

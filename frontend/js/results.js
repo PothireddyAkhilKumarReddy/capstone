@@ -47,6 +47,9 @@ document.addEventListener("DOMContentLoaded", async () => {
   } else if (outcome === "No Strong Indication") {
     banner.classList.add("real");
     document.getElementById("verdict-text").textContent = "✅ NO STRONG INDICATION OF MANIPULATION";
+  } else if (outcome === "Inconclusive / Degraded Quality") {
+    banner.classList.add("warn");
+    document.getElementById("verdict-text").textContent = "⚠️ INCONCLUSIVE / DEGRADED QUALITY";
   } else {
     banner.classList.add("warn");
     document.getElementById("verdict-text").textContent = "⚠️ INSUFFICIENT EVIDENCE";
@@ -54,6 +57,30 @@ document.addEventListener("DOMContentLoaded", async () => {
   document.getElementById("verdict-sub").textContent =
     `Confidence: ${(data.confidence * 100).toFixed(1)}% · Processed in ${data.analysis_time_seconds}s`;
   document.getElementById("verdict-score").textContent = `${(data.overall_fake_probability * 100).toFixed(1)}%`;
+
+  // Degraded / Safe-Mode & Uncertainty Warnings (NT-1 / NT-2 / NT-4)
+  const degradedEl = document.getElementById("degraded-banner");
+  const dReasons = data.degraded_reasons || [];
+  const uFlags = data.uncertainty_flags || [];
+  if (data.degraded_mode || dReasons.length || uFlags.length) {
+    const parts = [];
+    if (dReasons.length) {
+      parts.push(`<strong>Degraded / Safe Mode Active:</strong> ${dReasons.map((r) => API.escapeHtml(r)).join(" · ")}`);
+    }
+    if (uFlags.length) {
+      parts.push(`<strong>Uncertainty Flags:</strong> <span class="mono">${uFlags.map((u) => API.escapeHtml(u)).join(", ")}</span>`);
+    }
+    degradedEl.innerHTML = parts.join("<br />");
+    degradedEl.style.display = "block";
+  }
+
+  // Frame Quality Strip (Slides 5 & 13)
+  const qm = data.quality_metrics;
+  const qStrip = document.getElementById("quality-strip");
+  if (qm) {
+    qStrip.innerHTML = `<strong>Quality Checks:</strong> Mean Sharpness <span class="mono">${qm.mean_sharpness ?? "—"}</span> · Face Coverage <span class="mono">${qm.face_coverage_pct ?? 0}%</span> · Low-Res <span class="mono">${qm.low_res_frames ?? 0}</span> · Blurry <span class="mono">${qm.blurry_frames ?? 0}</span> · Multi-Face <span class="mono">${qm.multi_face_frames ?? 0}</span> · No-Face <span class="mono">${qm.no_face_frames ?? 0}</span>`;
+    qStrip.style.display = "block";
+  }
 
   // KPIs
   const mods = data.modality_scores || {};
@@ -69,11 +96,15 @@ document.addEventListener("DOMContentLoaded", async () => {
   document.getElementById("kpi-audio").textContent = fmt(mods.audio);
   document.getElementById("kpi-faces").textContent = `${data.faces_detected} / ${data.frames_analyzed}`;
 
+  // Theme-aware chart registry
+  const activeCharts = [];
+  const ct = getChartTheme();
+
   // Timeline Chart
   const frameScores = data.frame_scores || [];
   const frameTimestamps = data.frame_timestamps || [];
   const denseTimeline = frameScores.length > 80;
-  new Chart(document.getElementById("timeline-chart"), {
+  activeCharts.push(new Chart(document.getElementById("timeline-chart"), {
     type: "line",
     data: {
       labels: frameScores.map((_, i) =>
@@ -95,15 +126,15 @@ document.addEventListener("DOMContentLoaded", async () => {
     },
     options: {
       scales: {
-        y: { min: 0, max: 100, grid: { color: "rgba(148,163,184,0.1)" }, ticks: { color: "#94a3b8" } },
-        x: { grid: { display: false }, ticks: { color: "#94a3b8" } },
+        y: { min: 0, max: 100, grid: { color: ct.grid }, ticks: { color: ct.ticks } },
+        x: { grid: { display: false }, ticks: { color: ct.ticks } },
       },
-      plugins: { legend: { labels: { color: "#e2e8f0" } } },
+      plugins: { legend: { labels: { color: ct.legend } } },
     },
-  });
+  }));
 
   // Radar Chart
-  new Chart(document.getElementById("radar-chart"), {
+  const radarChart = new Chart(document.getElementById("radar-chart"), {
     type: "radar",
     data: {
       labels: ["Visual Forensics", "Spectral (2D FFT)", "Pose Dynamics", "Audio & Lip-Sync"],
@@ -127,15 +158,16 @@ document.addEventListener("DOMContentLoaded", async () => {
         r: {
           min: 0,
           max: 100,
-          grid: { color: "rgba(148,163,184,0.15)" },
-          angleLines: { color: "rgba(148,163,184,0.15)" },
-          pointLabels: { color: "#cbd5e1", font: { size: 11 } },
+          grid: { color: ct.grid },
+          angleLines: { color: ct.grid },
+          pointLabels: { color: ct.pointLabels, font: { size: 11 } },
           ticks: { display: false },
         },
       },
-      plugins: { legend: { labels: { color: "#e2e8f0" } } },
+      plugins: { legend: { labels: { color: ct.legend } } },
     },
   });
+  activeCharts.push(radarChart);
 
   // Tabs
   document.querySelectorAll(".tab-btn").forEach((btn) => {
@@ -147,13 +179,14 @@ document.addEventListener("DOMContentLoaded", async () => {
     });
   });
 
-  // Tab 1: Visual & Grad-CAM
+  // Tab 1: Visual & 3-Panel Grad-CAM (Original | Raw Heatmap | Overlay + Download)
   const visualGrid = document.getElementById("visual-grid");
   const faces = data.face_artifacts || [];
   const heatmaps = data.heatmap_artifacts || [];
   if (!faces.length) {
     visualGrid.innerHTML = `<p style="color:var(--text-muted);">No faces detected in sampled frames.</p>`;
   } else {
+    visualGrid.style.gridTemplateColumns = "repeat(3, minmax(0, 1fr))";
     visualGrid.innerHTML = faces
       .map((f, idx) => {
         const hm = heatmaps[idx];
@@ -161,20 +194,31 @@ document.addEventListener("DOMContentLoaded", async () => {
           <div class="artifact-card">
             <img src="${API.url(f.url)}" alt="Face ${f.frame_idx}" />
             <div class="artifact-meta">
-              <span>Face · Frame ${f.frame_idx}</span>
+              <span>Original · F${f.frame_idx}</span>
               <span class="mono" style="color:${f.score >= 0.5 ? "var(--status-fake)" : "var(--status-real)"}">${(f.score * 100).toFixed(1)}%</span>
             </div>
           </div>
+          ${
+            hm && hm.raw_url
+              ? `<div class="artifact-card">
+                  <img src="${API.url(hm.raw_url)}" alt="Heatmap ${hm.frame_idx}" />
+                  <div class="artifact-meta">
+                    <span>Raw Activation Map · F${hm.frame_idx}</span>
+                    <span class="mono">Logit C1</span>
+                  </div>
+                </div>`
+              : `<div class="artifact-card" style="display:grid;place-items:center;min-height:180px;color:var(--text-muted);font-size:0.82rem;">No raw map</div>`
+          }
           ${
             hm
               ? `<div class="artifact-card">
                   <img src="${API.url(hm.url)}" alt="Grad-CAM ${hm.frame_idx}" />
                   <div class="artifact-meta">
-                    <span>Grad-CAM · Frame ${hm.frame_idx}</span>
-                    <span class="mono">XAI</span>
+                    <span>Overlay · F${hm.frame_idx}</span>
+                    <a href="${API.url(hm.url)}" download="gradcam_frame_${hm.frame_idx}.png" style="color:var(--accent-indigo);font-weight:600;">⬇ PNG</a>
                   </div>
                 </div>`
-              : ""
+              : `<div class="artifact-card" style="display:grid;place-items:center;min-height:180px;color:var(--text-muted);font-size:0.82rem;">No overlay</div>`
           }
         `;
       })
@@ -202,7 +246,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   }
 
   if (fft.summary && fft.summary.radial_profile) {
-    new Chart(document.getElementById("fft-chart"), {
+    activeCharts.push(new Chart(document.getElementById("fft-chart"), {
       type: "bar",
       data: {
         labels: fft.summary.radial_profile.map((_, i) => `R${i + 1}`),
@@ -217,20 +261,45 @@ document.addEventListener("DOMContentLoaded", async () => {
       },
       options: {
         scales: {
-          y: { grid: { color: "rgba(148,163,184,0.1)" }, ticks: { color: "#94a3b8" } },
-          x: { grid: { display: false }, ticks: { color: "#94a3b8" } },
+          y: { grid: { color: ct.grid }, ticks: { color: ct.ticks } },
+          x: { grid: { display: false }, ticks: { color: ct.ticks } },
         },
-        plugins: { legend: { labels: { color: "#e2e8f0" } } },
+        plugins: { legend: { labels: { color: ct.legend } } },
       },
-    });
+    }));
   }
 
   // Tab 3: Whole-Body Pose + Interactive Canvas Skeleton
   const pose = data.pose_analysis || {};
   const poseMetrics = document.getElementById("pose-metrics");
   if (!pose.available) {
-    poseMetrics.innerHTML = `<p style="color:var(--text-secondary);">Whole-body pose landmarks were not detected above confidence threshold 0.4 (${pose.backend || "Unavailable"}).</p>`;
+    poseMetrics.innerHTML = `<p style="color:var(--text-secondary);">Whole-body pose landmarks were not detected above confidence threshold 0.4 (${API.escapeHtml(pose.backend || "Unavailable")}).</p>`;
   } else {
+    if (pose.orig_url && pose.overlay_url && pose.skeleton_url) {
+      const pWrap = document.getElementById("pose-panels-wrap");
+      const pGrid = document.getElementById("pose-panels-grid");
+      pGrid.innerHTML = `
+        <div class="artifact-card">
+          <img src="${API.url(pose.orig_url)}" alt="Original pose frame" />
+          <div class="artifact-meta"><span>Original Frame</span><span class="mono">F${pose.frame_idx || ""}</span></div>
+        </div>
+        <div class="artifact-card">
+          <img src="${API.url(pose.overlay_url)}" alt="Skeleton overlay" />
+          <div class="artifact-meta"><span>Skeleton Overlay</span><span class="mono">133-KP</span></div>
+        </div>
+        <div class="artifact-card">
+          <img src="${API.url(pose.skeleton_url)}" alt="Skeleton representation" />
+          <div class="artifact-meta"><span>Skeleton Only</span><span class="mono">≥0.4</span></div>
+        </div>
+      `;
+      document.getElementById("btn-pose-png").href = API.url(pose.overlay_url);
+      if (pose.json_url) {
+        document.getElementById("btn-pose-json").href = API.url(pose.json_url);
+      } else {
+        document.getElementById("btn-pose-json").style.display = "none";
+      }
+      pWrap.style.display = "block";
+    }
     const cov = pose.coverage || {};
     const dyn = pose.dynamics || {};
     poseMetrics.innerHTML = `
@@ -355,7 +424,7 @@ document.addEventListener("DOMContentLoaded", async () => {
         Lip-sync source: <span class="mono">${API.escapeHtml(audio.lip_sync_source || "mouth_roi")}</span> · Audio model: <span class="mono">${API.escapeHtml(audio.audio_model || "Acoustic")}</span> · Duration: ${audio.duration_seconds}s
       </p>
     `;
-    new Chart(document.getElementById("audio-chart"), {
+    activeCharts.push(new Chart(document.getElementById("audio-chart"), {
       type: "line",
       data: {
         labels: (audio.waveform || []).map((_, i) => i),
@@ -373,13 +442,33 @@ document.addEventListener("DOMContentLoaded", async () => {
       },
       options: {
         scales: {
-          y: { grid: { color: "rgba(148,163,184,0.1)" }, ticks: { color: "#94a3b8" } },
+          y: { grid: { color: ct.grid }, ticks: { color: ct.ticks } },
           x: { display: false },
         },
-        plugins: { legend: { labels: { color: "#e2e8f0" } } },
+        plugins: { legend: { labels: { color: ct.legend } } },
       },
-    });
+    }));
   }
+
+  window.addEventListener("posetrust:themechange", () => {
+    const t = getChartTheme();
+    activeCharts.forEach((ch) => {
+      if (ch.options.scales.y) {
+        ch.options.scales.y.grid.color = t.grid;
+        ch.options.scales.y.ticks.color = t.ticks;
+      }
+      if (ch.options.scales.x && ch.options.scales.x.ticks) {
+        ch.options.scales.x.ticks.color = t.ticks;
+      }
+      if (ch.options.scales.r) {
+        ch.options.scales.r.grid.color = t.grid;
+        ch.options.scales.r.angleLines.color = t.grid;
+        ch.options.scales.r.pointLabels.color = t.pointLabels;
+      }
+      ch.options.plugins.legend.labels.color = t.legend;
+      ch.update();
+    });
+  });
 
   // Tab 5: Chain of Custody
   document.getElementById("custody-content").innerHTML = `

@@ -35,17 +35,21 @@
       </div>
 
       <!-- Verdict Banner -->
-      <div id="verdict-banner" class="verdict-banner" style="margin-bottom:1.25rem;">
+      <div id="verdict-banner" class="verdict-banner" style="margin-bottom:1rem;">
         <div>
-          <div class="kpi-label" style="color:rgba(255,255,255,0.75);">Investigation Outcome</div>
+          <div class="kpi-label" style="color:var(--text-verdict-label);">Investigation Outcome</div>
           <h2 id="verdict-text" style="font-size:1.8rem; margin:0.2rem 0;"></h2>
-          <p id="verdict-sub" style="margin:0; font-size:0.9rem; color:rgba(255,255,255,0.85);"></p>
+          <p id="verdict-sub" style="margin:0; font-size:0.9rem; color:var(--text-verdict-sub);"></p>
         </div>
         <div style="text-align:right;">
-          <div class="kpi-label" style="color:rgba(255,255,255,0.75);">Fused Manipulation Score</div>
+          <div class="kpi-label" style="color:var(--text-verdict-label);">Fused Manipulation Score</div>
           <div id="verdict-score" class="mono" style="font-size:2.3rem; font-weight:800;"></div>
         </div>
       </div>
+
+      <!-- Degraded / Safe-Mode & Frame Quality Strip -->
+      <div id="degraded-banner" class="card" style="display:none; margin-bottom:1rem; border-color:var(--status-warn); background:var(--status-warn-bg); color:var(--text-primary); padding:0.95rem 1.25rem;"></div>
+      <div id="quality-strip" class="card" style="display:none; margin-bottom:1.25rem; padding:0.75rem 1.15rem; font-size:0.84rem; color:var(--text-secondary);"></div>
 
       <!-- 5 KPI Cards -->
       <div class="grid-5" style="margin-bottom:1.5rem;">
@@ -113,6 +117,16 @@
         </div>
 
         <div id="tab-pose" class="tab-panel">
+          <div id="pose-panels-wrap" style="display:none; margin-bottom:1.25rem;">
+            <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:0.5rem; margin-bottom:0.75rem;">
+              <h4 style="margin:0;">3-Panel Whole-Body Pose Evidence</h4>
+              <div style="display:flex; gap:0.5rem; flex-wrap:wrap;">
+                <a id="btn-pose-png" class="btn btn-secondary" style="padding:0.35rem 0.75rem; font-size:0.78rem;" download>🖼️ Download Overlay PNG</a>
+                <a id="btn-pose-json" class="btn btn-secondary" style="padding:0.35rem 0.75rem; font-size:0.78rem;" download>💾 Download Pose JSON</a>
+              </div>
+            </div>
+            <div id="pose-panels-grid" class="grid-3"></div>
+          </div>
           <div class="grid-2" style="align-items:start;">
             <div>
               <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:0.75rem;">

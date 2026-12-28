@@ -48,7 +48,7 @@
       </div>
     </div>
 
-    <div class="card">
+    <div class="card" style="margin-bottom:1.5rem;">
       <h3 style="margin-bottom:0.85rem;">Held-Out Test Partition Metrics (5,514 Images)</h3>
       <div class="table-wrap">
         <table class="forensic-table">
@@ -99,6 +99,68 @@
         </table>
       </div>
     </div>
+
+    <!-- Confusion Matrix & Slide 11 Statistical Uncertainty -->
+    <div class="grid-2" style="margin-bottom:1.5rem;">
+      <div class="card">
+        <h3 style="margin-bottom:0.5rem;">EfficientNet-B0 Test Confusion Matrix</h3>
+        <p style="color:var(--text-secondary); font-size:0.84rem; margin-top:0;">
+          5,388 correct · 126 incorrect (5,514 held-out images; Fake = positive class).
+        </p>
+        <div class="table-wrap">
+          <table class="forensic-table" style="text-align:center;">
+            <thead>
+              <tr><th>Actual \ Pred</th><th style="text-align:center;">Fake</th><th style="text-align:center;">Real</th></tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><strong>Fake (4,042)</strong></td>
+                <td class="mono" style="background:var(--status-real-bg); color:var(--status-real); font-weight:700;">3,992 (TP)</td>
+                <td class="mono" style="background:var(--status-fake-bg); color:var(--status-fake);">50 (FN)</td>
+              </tr>
+              <tr>
+                <td><strong>Real (1,472)</strong></td>
+                <td class="mono" style="background:var(--status-fake-bg); color:var(--status-fake);">76 (FP)</td>
+                <td class="mono" style="background:var(--status-real-bg); color:var(--status-real); font-weight:700;">1,396 (TN)</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="card">
+        <h3 style="margin-bottom:0.5rem;">Ablation &amp; 95% Group-Bootstrap CIs</h3>
+        <p style="color:var(--text-secondary); font-size:0.84rem; margin-top:0;">
+          ViT+FFT vs Frozen ViT (2,000 group-bootstrap resamples; 205 fixed / 143 new errors = 62 net fewer).
+        </p>
+        <div class="table-wrap">
+          <table class="forensic-table">
+            <thead>
+              <tr><th>Metric</th><th>Diff vs ViT</th><th>95% Bootstrap CI</th></tr>
+            </thead>
+            <tbody>
+              <tr><td>Accuracy</td><td class="mono">+1.12 pp</td><td class="mono">−0.37 to +2.77 pp</td></tr>
+              <tr><td>Macro F1</td><td class="mono">+1.13 pp</td><td class="mono">−0.39 to +2.72 pp</td></tr>
+              <tr><td>ROC-AUC</td><td class="mono">+0.0055</td><td class="mono">−0.0029 to +0.0150</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p style="color:var(--status-warn); font-size:0.82rem; margin:0.65rem 0 0;">
+          All 95% intervals cross zero — fusion improves descriptively over ViT, not conclusively.
+        </p>
+      </div>
+    </div>
+
+    <!-- Live CYBER-05 Integrity & Readiness Panel -->
+    <div class="card">
+      <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:0.5rem; margin-bottom:0.75rem;">
+        <h3 style="margin:0;">🛡️ Live CYBER-05 System Integrity, Telemetry &amp; Recovery</h3>
+        <span id="integrity-badge" class="badge badge-info mono">Checking...</span>
+      </div>
+      <div id="system-status-body" style="color:var(--text-secondary); font-size:0.88rem;">
+        Loading live status from /api/system/status...
+      </div>
+    </div>
   </main>
 
   <div id="footer-mount"></div>
@@ -110,7 +172,8 @@
     document.addEventListener("DOMContentLoaded", () => {
       initLayout("benchmarks");
 
-      new Chart(document.getElementById("bench-chart"), {
+      const ct = getChartTheme();
+      const benchChart = new Chart(document.getElementById("bench-chart"), {
         type: "bar",
         data: {
           labels: ["EfficientNet-B0", "ViT + FFT Fusion", "Frozen ViT-B/16", "2D FFT Only"],
@@ -121,30 +184,66 @@
         },
         options: {
           scales: {
-            y: { min: 60, max: 100, grid: { color: "rgba(148,163,184,0.1)" }, ticks: { color: "#94a3b8" } },
-            x: { grid: { display: false }, ticks: { color: "#94a3b8" } },
+            y: { min: 60, max: 100, grid: { color: ct.grid }, ticks: { color: ct.ticks } },
+            x: { grid: { display: false }, ticks: { color: ct.ticks } },
           },
-          plugins: { legend: { labels: { color: "#e2e8f0" } } },
+          plugins: { legend: { labels: { color: ct.legend } } },
         },
       });
 
-      new Chart(document.getElementById("audit-chart"), {
+      const auditChart = new Chart(document.getElementById("audit-chart"), {
         type: "bar",
         data: {
           labels: ["Training", "Validation", "Testing"],
           datasets: [
-            { label: "Original (65,381)", data: [45766, 13075, 6540], backgroundColor: "rgba(148,163,184,0.35)", borderRadius: 6 },
+            { label: "Original (65,381)", data: [45766, 13075, 6540], backgroundColor: "rgba(148,163,184,0.45)", borderRadius: 6 },
             { label: "Cleaned Leakage-Free (55,118)", data: [38588, 11016, 5514], backgroundColor: "#10b981", borderRadius: 6 },
           ],
         },
         options: {
           scales: {
-            y: { grid: { color: "rgba(148,163,184,0.1)" }, ticks: { color: "#94a3b8" } },
-            x: { grid: { display: false }, ticks: { color: "#94a3b8" } },
+            y: { grid: { color: ct.grid }, ticks: { color: ct.ticks } },
+            x: { grid: { display: false }, ticks: { color: ct.ticks } },
           },
-          plugins: { legend: { labels: { color: "#e2e8f0" } } },
+          plugins: { legend: { labels: { color: ct.legend } } },
         },
       });
+
+      window.addEventListener("posetrust:themechange", () => {
+        const t = getChartTheme();
+        [benchChart, auditChart].forEach((ch) => {
+          ch.options.scales.y.grid.color = t.grid;
+          ch.options.scales.y.ticks.color = t.ticks;
+          ch.options.scales.x.ticks.color = t.ticks;
+          ch.options.plugins.legend.labels.color = t.legend;
+          ch.update();
+        });
+      });
+
+      // Live CYBER-05 integrity & telemetry snapshot
+      API.getSystemStatus()
+        .then((st) => {
+          const badge = document.getElementById("integrity-badge");
+          const ok = st.model_integrity && st.model_integrity.verified;
+          badge.className = `badge mono ${ok ? "badge-real" : "badge-warn"}`;
+          badge.textContent = ok ? "SHA-256 VERIFIED" : "DEGRADED MODE";
+          const tel = st.telemetry || {};
+          document.getElementById("system-status-body").innerHTML = `
+            <div class="grid-4" style="gap:0.75rem;">
+              <div class="kpi-card"><div class="kpi-value" style="font-size:1.3rem;">${API.escapeHtml(st.config?.config_version || "—")}</div><div class="kpi-label">Config Schema</div></div>
+              <div class="kpi-card"><div class="kpi-value" style="font-size:1.3rem;">${st.last_recovery_ms ?? 0}ms</div><div class="kpi-label">Startup Recovery Time</div></div>
+              <div class="kpi-card"><div class="kpi-value" style="font-size:1.3rem;">${tel.total_events ?? 0}</div><div class="kpi-label">Telemetry Events</div></div>
+              <div class="kpi-card"><div class="kpi-value" style="font-size:1.3rem;">${tel.degraded_events ?? 0}</div><div class="kpi-label">Degraded/Safe Triggers</div></div>
+            </div>
+            <p style="margin:0.75rem 0 0; font-size:0.83rem; color:var(--text-muted);">
+              Face detector: <span class="mono">${API.escapeHtml(st.face_detector || "—")}</span> · Stale jobs recovered: <span class="mono">${st.recovered_stale_jobs ?? 0}</span> · Run <span class="mono">python tests/run_acceptance.py</span> for AC-1..AC-4, KPI-4, KPI-6 (30-trial) &amp; NT-1..NT-5 proof.
+            </p>
+          `;
+        })
+        .catch(() => {
+          document.getElementById("integrity-badge").textContent = "OFFLINE";
+          document.getElementById("system-status-body").textContent = "Start the FastAPI backend to load live integrity and telemetry data.";
+        });
     });
   </script>
 </body>

@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>About | PoseTrust</title>
+  <title>About &amp; Models | PoseTrust</title>
   <link rel="stylesheet" href="css/styles.css" />
 </head>
 <body>
@@ -12,26 +12,82 @@
   <main class="container">
     <div style="margin-bottom:1.5rem;">
       <span class="badge badge-info mono">KLCAP-2026-CYBER-05 · CLUSTER A</span>
-      <h1 style="font-size:1.85rem; margin-top:0.5rem;">ℹ️ About PoseTrust</h1>
+      <h1 style="font-size:1.85rem; margin-top:0.5rem;">ℹ️ About PoseTrust &amp; Model Specifications</h1>
       <p style="color:var(--text-secondary); margin:0;">
         Explainable Audio-Visual Deepfake Detection Using Whole-Body Pose Dynamics for Forensic Video Authentication
       </p>
     </div>
 
+    <!-- Live Primary Checkpoint Metadata -->
+    <div class="card" style="margin-bottom:1.5rem;">
+      <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:0.75rem; margin-bottom:1rem;">
+        <div>
+          <h3 style="margin:0;">🧠 Active Primary Model Checkpoint</h3>
+          <p id="ckpt-subtitle" style="color:var(--text-secondary); font-size:0.86rem; margin:0.2rem 0 0;">
+            Loading live checkpoint metadata from backend...
+          </p>
+        </div>
+        <span id="ckpt-arch-badge" class="badge badge-info mono">efficientnet_b0</span>
+      </div>
+      <div class="grid-4">
+        <div class="kpi-card">
+          <div class="kpi-value" id="ckpt-params">—</div>
+          <div class="kpi-label">Trainable Parameters</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-value" id="ckpt-size">—</div>
+          <div class="kpi-label">Checkpoint Size</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-value" id="ckpt-epoch">—</div>
+          <div class="kpi-label">Saved Epoch</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-value" id="ckpt-val">—</div>
+          <div class="kpi-label" id="ckpt-val-label">Val Accuracy / Loss</div>
+        </div>
+      </div>
+      <p id="ckpt-note" style="margin:0.85rem 0 0; font-size:0.84rem; color:var(--text-muted);"></p>
+    </div>
+
+    <!-- Complete Pipeline Model Inventory -->
+    <div class="card" style="margin-bottom:1.5rem;">
+      <h3 style="margin-bottom:0.35rem;">🔬 Complete Multimodal Model &amp; Component Details</h3>
+      <p style="color:var(--text-secondary); font-size:0.86rem; margin:0 0 1rem;">
+        Every active model, feature extractor, and cryptographic component used in the live PoseTrust pipeline.
+      </p>
+      <div class="table-wrap">
+        <table class="forensic-table">
+          <thead>
+            <tr>
+              <th>Component / Model</th>
+              <th>Source / Weights</th>
+              <th>Role</th>
+              <th>Input / Output Spec</th>
+              <th>Execution Gate / Mode</th>
+            </tr>
+          </thead>
+          <tbody id="models-tbody">
+            <tr><td colspan="5" style="color:var(--text-muted);">Loading model inventory...</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
     <div class="grid-2" style="margin-bottom:1.5rem;">
       <div class="card">
         <h3>🎯 Project Objectives (O1–O5)</h3>
-        <ul style="color:var(--text-secondary); font-size:0.9rem; padding-left:1.2rem;">
+        <ul style="color:var(--text-secondary); font-size:0.9rem; padding-left:1.2rem; margin-bottom:0;">
           <li><strong>O1:</strong> Review deepfake detection methods &amp; identify multimodal research gaps.</li>
-          <li><strong>O2:</strong> Audit &amp; repartition Celeb-DF Preprocessed with zero data leakage (55,118 images).</li>
-          <li><strong>O3:</strong> Train EfficientNet-B0 binary classifier on facial images (97.71% accuracy).</li>
-          <li><strong>O4:</strong> Evaluate spatial (ViT-B/16) and frequency (2D FFT) features + Grad-CAM explainability.</li>
+          <li><strong>O2:</strong> Audit &amp; repartition Celeb-DF Preprocessed with zero identity/frame leakage.</li>
+          <li><strong>O3:</strong> Train and evaluate EfficientNet-B0 for facial forgery classification.</li>
+          <li><strong>O4:</strong> Fuse spatial (ViT-B/16) and frequency (2D FFT) features with Grad-CAM explainability.</li>
           <li><strong>O5:</strong> Integrate whole-body pose dynamics &amp; audio-visual synchronization for forensic authentication.</li>
         </ul>
       </div>
       <div class="card">
         <h3>⚖️ Forensic &amp; Ethical Boundary</h3>
-        <p style="color:var(--text-secondary); font-size:0.9rem;">
+        <p style="color:var(--text-secondary); font-size:0.9rem; margin-bottom:0;">
           PoseTrust is built for defensive cybersecurity research and human-led digital forensic investigation
           aligned with SDG 16.3. Model outputs serve as investigative indicators supported by SHA-256 evidence
           integrity and visual explanations — not standalone legal proof.
@@ -71,7 +127,59 @@
   <script src="js/api.js"></script>
   <script src="js/layout.js"></script>
   <script>
-    document.addEventListener("DOMContentLoaded", () => initLayout("about"));
+    document.addEventListener("DOMContentLoaded", async () => {
+      initLayout("about");
+
+      const tbody = document.getElementById("models-tbody");
+      try {
+        const data = await API.getModels();
+        const ckpt = data.primary_checkpoint || {};
+
+        document.getElementById("ckpt-subtitle").textContent = ckpt.exists
+          ? `${ckpt.file_name} · ${ckpt.tensor_count ?? "—"} tensors · Input ${ckpt.img_size ?? 224}×${ckpt.img_size ?? 224} RGB`
+          : "Primary checkpoint file not found in backend/models/.";
+        document.getElementById("ckpt-arch-badge").textContent = ckpt.model_arch || "efficientnet_b0";
+        document.getElementById("ckpt-params").textContent = ckpt.total_params
+          ? `${(ckpt.total_params / 1e6).toFixed(2)}M`
+          : "—";
+        document.getElementById("ckpt-size").textContent = ckpt.size_mb != null ? `${ckpt.size_mb} MB` : "—";
+        document.getElementById("ckpt-epoch").textContent = ckpt.epoch != null ? `Epoch ${ckpt.epoch + 1}` : "—";
+
+        if (ckpt.val_auc != null) {
+          document.getElementById("ckpt-val").textContent = ckpt.val_auc.toFixed(4);
+          document.getElementById("ckpt-val-label").textContent = "Best Val ROC-AUC";
+        } else if (ckpt.val_acc != null) {
+          document.getElementById("ckpt-val").textContent = `${(ckpt.val_acc * 100).toFixed(2)}%`;
+          document.getElementById("ckpt-val-label").textContent = "Saved Val Accuracy";
+        }
+
+        const extras = [];
+        if (ckpt.val_loss != null) extras.push(`val_loss: ${ckpt.val_loss}`);
+        if (ckpt.val_acc != null && ckpt.val_auc != null) extras.push(`val_acc: ${(ckpt.val_acc * 100).toFixed(2)}%`);
+        if (ckpt.pos_weight != null) extras.push(`pos_weight: ${ckpt.pos_weight}`);
+        document.getElementById("ckpt-note").textContent = extras.length
+          ? `Checkpoint details — ${extras.join(" · ")}. See Benchmarks for held-out test metrics.`
+          : "See Benchmarks for held-out test metrics.";
+
+        const models = data.pipeline_models || [];
+        tbody.innerHTML = models
+          .map(
+            (m) => `
+            <tr>
+              <td><strong>${API.escapeHtml(m.name)}</strong></td>
+              <td class="mono" style="font-size:0.78rem; color:var(--text-id);">${API.escapeHtml(m.source)}</td>
+              <td style="color:var(--text-secondary);">${API.escapeHtml(m.role)}</td>
+              <td style="font-size:0.82rem;">${API.escapeHtml(m.spec)}</td>
+              <td style="font-size:0.82rem; color:var(--text-secondary);">${API.escapeHtml(m.mode)}</td>
+            </tr>
+          `
+          )
+          .join("");
+      } catch (err) {
+        document.getElementById("ckpt-subtitle").textContent = "Start the FastAPI backend to load live checkpoint metadata.";
+        tbody.innerHTML = `<tr><td colspan="5" style="color:var(--text-muted);">Could not load /api/models (${API.escapeHtml(err.message)}).</td></tr>`;
+      }
+    });
   </script>
 </body>
 </html>

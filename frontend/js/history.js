@@ -53,7 +53,7 @@ document.addEventListener("DOMContentLoaded", async () => {
                 return `
                   <tr>
                     <td><input type="checkbox" class="cmp-chk" value="${API.escapeHtml(item.evidence_id)}" ${!item.outcome ? "disabled" : ""} /></td>
-                    <td class="mono" style="color:#a5b4fc;">${API.escapeHtml(item.evidence_id)}</td>
+                    <td class="mono" style="color:var(--text-id);">${API.escapeHtml(item.evidence_id)}</td>
                     <td>
                       <div>${API.escapeHtml(item.file_name)}</div>
                       ${item.is_duplicate ? `<span class="badge badge-warn" style="font-size:0.68rem;">Duplicate</span>` : ""}

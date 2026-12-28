@@ -1,0 +1,24 @@
+{
+  "protocol": "CYBER-05 O2 Reference (EfficientNet-B0 + 2D FFT 312-dim)",
+  "face_detector": "YuNet (ONNX) / MTCNN",
+  "fixture_oracle": {
+    "file": "sample_face.jpg",
+    "faces_detected": 0,
+    "quality": {
+      "width": 400,
+      "height": 400,
+      "sharpness": 555.12,
+      "brightness": 67.48,
+      "is_low_res": false,
+      "is_blurry": false,
+      "degraded": false
+    },
+    "effnet_fake_prob": null,
+    "fft_anomaly_score": null,
+    "fft_feature_dim": null,
+    "latency_ms": 47.0,
+    "oracle_passed": true
+  },
+  "dataset_eval": null,
+  "passed": true
+}

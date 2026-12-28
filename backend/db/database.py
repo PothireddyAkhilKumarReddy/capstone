@@ -276,6 +276,29 @@ def list_history(limit: int = 50) -> List[Dict[str, Any]]:
         conn.close()
 
 
+def recover_stale_jobs() -> int:
+    """Mark any jobs left queued/running from a previous crash/restart as failed."""
+    updated_at = datetime.now(timezone.utc).replace(tzinfo=None).isoformat()
+    conn = get_connection()
+    try:
+        cur = conn.execute(
+            """
+            UPDATE analysis_jobs
+            SET status = 'failed',
+                stage = 'error',
+                message = 'Interrupted by server restart',
+                error = 'Analysis was interrupted by a server restart. Please re-run.',
+                updated_at = ?
+            WHERE status IN ('queued', 'running')
+            """,
+            (updated_at,),
+        )
+        conn.commit()
+        return cur.rowcount
+    finally:
+        conn.close()
+
+
 def delete_evidence(evidence_id: str) -> bool:
     conn = get_connection()
     try:

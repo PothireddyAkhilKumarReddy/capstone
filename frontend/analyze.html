@@ -35,7 +35,7 @@
             <span id="ev-dup-badge"></span>
           </div>
 
-          <div id="media-preview" style="margin-bottom:1rem; border-radius:10px; overflow:hidden; background:#05070c;"></div>
+          <div id="media-preview" style="margin-bottom:1rem; border-radius:10px; overflow:hidden; background:var(--bg-media);"></div>
 
           <div class="grid-2" style="gap:0.75rem; margin-bottom:0.85rem;">
             <div>
@@ -89,14 +89,14 @@
             <input id="opt-frames" type="range" min="8" max="120" step="4" value="16" style="width:100%; accent-color: var(--accent-indigo);" />
           </div>
 
-          <details style="margin-bottom:1.25rem; border:1px solid var(--border-subtle); border-radius:10px; padding:0.75rem 0.9rem; background:rgba(255,255,255,0.02);">
+          <details style="margin-bottom:1.25rem; border:1px solid var(--border-subtle); border-radius:10px; padding:0.75rem 0.9rem; background:var(--bg-subtle-row);">
             <summary style="cursor:pointer; font-size:0.88rem; font-weight:600; color:var(--text-secondary);">
               Pipeline Modules (All Enabled by Default)
             </summary>
             <div style="display:flex; flex-direction:column; gap:0.6rem; font-size:0.88rem; margin-top:0.85rem;">
               <label style="display:flex; align-items:center; gap:0.6rem; cursor:pointer;">
                 <input type="checkbox" checked disabled />
-                <span><strong>Visual Classifier</strong> (MTCNN/OpenCV + EfficientNet-B0)</span>
+                <span><strong>Visual Classifier</strong> (YuNet/MTCNN/Haar + EfficientNet-B0)</span>
               </label>
               <label style="display:flex; align-items:center; gap:0.6rem; cursor:pointer;">
                 <input id="opt-aigen" type="checkbox" checked />

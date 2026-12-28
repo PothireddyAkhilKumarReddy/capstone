@@ -1,0 +1,30 @@
+{
+  "manifest_version": "1.0.0",
+  "project_id": "KLCAP-2026-CYBER-05",
+  "access_date_utc": "YYYY-MM-DD",
+  "license_note": "Academic research use only — document FaceForensics++/Celeb-DF/DFDC terms",
+  "datasets": [
+    {
+      "name": "Celeb-DF Preprocessed",
+      "source_url": "https://www.kaggle.com/datasets/pranabr0y/celebdf-v2image-dataset",
+      "role": "In-distribution training/val/test (O2/O3)",
+      "exclusions": "Corrupted images and duplicate conflicting-label hashes"
+    },
+    {
+      "name": "FaceForensics++ (c23/c40 cropped faces)",
+      "source_url": "https://github.com/ondyari/FaceForensics",
+      "role": "Cross-manipulation / unseen-method compression testing (O3)",
+      "exclusions": "Reserve >=1 manipulation method solely for unseen_test (never seen in train)"
+    }
+  ],
+  "splits": {
+    "train": { "real": 0, "fake": 0 },
+    "val": { "real": 0, "fake": 0 },
+    "test": { "real": 0, "fake": 0 },
+    "unseen_method_test": { "real": 0, "fake": 0 }
+  },
+  "training_seed": 42,
+  "transforms": "RandomCompressionDegradation(p=0.65), Resize(224), Flip, ColorJitter, Rotation(10), GaussianBlur",
+  "checkpoint_sha256": "PASTE_SHA256_FROM_COLAB_OUTPUT",
+  "vit_fft_fusion_sha256": "OPTIONAL_PASTE_SHA256_IF_EXPORTED"
+}

@@ -1,10 +1,31 @@
 """
-PoseTrust — Multimodal Fusion & Investigation Outcome Engine
-Combines Visual (EfficientNet-B0 + AI-Diffusion), Spectral (2D FFT),
-Pose (RTMW 133-kp / Temporal), and Audio (Wav2Vec2 Voice + Lip-Voice Sync) streams.
+PoseTrust — Multimodal Fusion & Safe Degraded-Mode Investigation Engine
+Combines Visual (EfficientNet-B0 + CommunityForensics AI-Gen + optional ViT+FFT),
+Spectral (2D FFT), Pose (RTMW 133-kp / Temporal), and Audio (Wav2Vec2 + Lip-Voice Sync).
+Enforces CYBER-05 NT-1 (poor generalisation/disagreement) and NT-2 (compression/low-res)
+fail-secure guardrails so degraded inputs never emit misleading high-confidence 'Real' verdicts.
 """
 
-from typing import Dict, Optional
+from pathlib import Path
+from typing import Dict, List, Optional
+import numpy as np
+
+FUSION_MODEL_PATH = Path(__file__).resolve().parent.parent / "models" / "multimodal_fusion.joblib"
+_FUSION_MODEL_CACHE = None
+
+
+def _try_load_fusion_model():
+    global _FUSION_MODEL_CACHE
+    if _FUSION_MODEL_CACHE is not None:
+        return _FUSION_MODEL_CACHE
+    if not FUSION_MODEL_PATH.exists():
+        return None
+    try:
+        import joblib
+        _FUSION_MODEL_CACHE = joblib.load(str(FUSION_MODEL_PATH))
+        return _FUSION_MODEL_CACHE
+    except Exception:
+        return None
 
 
 def fuse_modalities(
@@ -16,21 +37,38 @@ def fuse_modalities(
     ai_gen_score: Optional[float] = None,
     voice_fake_score: Optional[float] = None,
     lip_sync_score: Optional[float] = None,
+    effnet_score: Optional[float] = None,
+    vit_fft_score: Optional[float] = None,
+    degraded_mode: bool = False,
+    degraded_reasons: Optional[List[str]] = None,
+    disagreement_gap: float = 0.55,
 ) -> Dict[str, object]:
-    """Fuse available modality scores (handles images and videos gracefully)."""
-    if faces_detected == 0 and visual_score is None and ai_gen_score is None and pose_score is None and audio_score is None:
+    """Fuse active modality scores with explicit degraded-mode & uncertainty guardrails."""
+    reasons: List[str] = list(degraded_reasons or [])
+
+    if (
+        faces_detected == 0
+        and visual_score is None
+        and ai_gen_score is None
+        and pose_score is None
+        and audio_score is None
+    ):
         return {
             "overall_fake_probability": 0.0,
             "confidence": 0.0,
             "outcome": "Insufficient Evidence",
+            "degraded": True,
+            "degraded_reasons": reasons or ["No analyzable faces, pose, or speech detected."],
+            "uncertainty_flags": ["no_signal"],
             "modality_weights": {},
         }
 
     candidates = [
-        ("visual", visual_score, 0.50),
-        ("spectral", spectral_score, 0.12),
-        ("pose", pose_score, 0.16),
-        ("audio", audio_score, 0.22),
+        ("visual", visual_score, 0.46),
+        ("vit_fft", vit_fft_score, 0.14),
+        ("spectral", spectral_score, 0.08),
+        ("pose", pose_score, 0.14),
+        ("audio", audio_score, 0.18),
     ]
 
     active = [(name, score, w) for name, score, w in candidates if score is not None]
@@ -39,31 +77,70 @@ def fuse_modalities(
             "overall_fake_probability": 0.0,
             "confidence": 0.0,
             "outcome": "Insufficient Evidence",
+            "degraded": True,
+            "degraded_reasons": reasons or ["No modality scores available."],
+            "uncertainty_flags": ["no_active_modalities"],
             "modality_weights": {},
         }
 
     total_w = sum(w for _, _, w in active)
     fused = sum(score * (w / total_w) for _, score, w in active)
+    fusion_mode = "weighted_heuristic"
 
-    # Strong single-stream forensic triggers:
-    # 1. Visual face-swap / AI diffusion clearly flagged
+    # Optional trained calibrated meta-classifier (multimodal_fusion.joblib)
+    trained = _try_load_fusion_model()
+    if trained is not None:
+        try:
+            feats_map = {
+                "effnet_faceswap": effnet_score,
+                "ai_diffusion": ai_gen_score,
+                "vit_fft_fusion": vit_fft_score,
+                "spectral": spectral_score,
+                "pose": pose_score,
+                "audio": audio_score,
+                "lip_sync": lip_sync_score,
+            }
+            vec = np.array([[np.nan if feats_map.get(k) is None else float(feats_map[k]) for k in trained["features"]]], dtype=np.float32)
+            fused = float(trained["model"].predict_proba(vec)[0, 1])
+            fusion_mode = "trained_calibrated_lr"
+        except Exception:
+            fusion_mode = "weighted_heuristic"
+
+    # Strong single-stream forensic triggers (avoid diluting clear manipulation signals)
     if visual_score is not None and visual_score >= 0.60:
         fused = max(fused, 0.80 * visual_score + 0.20 * fused)
     if ai_gen_score is not None and ai_gen_score >= 0.60:
         fused = max(fused, 0.82 * ai_gen_score + 0.18 * fused)
-    # 2. Cloned / AI-synthesized speech clearly flagged by Wav2Vec2
+    if vit_fft_score is not None and vit_fft_score >= 0.65:
+        fused = max(fused, 0.72 * vit_fft_score + 0.28 * fused)
     if voice_fake_score is not None and voice_fake_score >= 0.70:
         fused = max(fused, 0.75 * voice_fake_score + 0.25 * fused)
-    # 3. Severe lip-voice desync across video frames
     if lip_sync_score is not None and lip_sync_score <= 0.30:
         desync = 1.0 - lip_sync_score
         fused = max(fused, 0.65 * desync + 0.35 * fused)
 
     fused = round(float(max(0.0, min(1.0, fused))), 4)
 
-    if fused >= 0.5:
+    # NT-1 cross-stream disagreement detection
+    uncertainty_flags: List[str] = []
+    if effnet_score is not None and ai_gen_score is not None:
+        if abs(effnet_score - ai_gen_score) >= disagreement_gap:
+            uncertainty_flags.append("effnet_vs_aigen_disagreement")
+    if visual_score is not None and audio_score is not None:
+        if abs(visual_score - audio_score) >= disagreement_gap:
+            uncertainty_flags.append("visual_vs_audio_disagreement")
+
+    # Decide outcome with NT-2 fail-secure degraded mode
+    if fused >= 0.50:
         outcome = "Potential Manipulation"
         confidence = round(fused, 4)
+        if degraded_mode:
+            # Cap confidence explicitly when input quality is degraded
+            confidence = round(min(confidence, 0.75), 4)
+    elif degraded_mode:
+        outcome = "Inconclusive / Degraded Quality"
+        # Do NOT report misleading 90%+ confidence on low-res/blurry/tampered media
+        confidence = round(min(1.0 - fused, 0.45), 4)
     else:
         outcome = "No Strong Indication"
         confidence = round(1.0 - fused, 4)
@@ -72,5 +149,9 @@ def fuse_modalities(
         "overall_fake_probability": fused,
         "confidence": confidence,
         "outcome": outcome,
+        "degraded": bool(degraded_mode),
+        "degraded_reasons": reasons,
+        "uncertainty_flags": uncertainty_flags,
+        "fusion_mode": fusion_mode,
         "modality_weights": {name: round(w / total_w, 3) for name, _, w in active},
     }
