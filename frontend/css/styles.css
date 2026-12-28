@@ -3,15 +3,15 @@
    All theme tokens are defined in :root so colors/theme can be swapped easily.
    ========================================================================== */
 
-@import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap');
 
 :root {
   --bg-primary: #07090f;
   --bg-secondary: #0d111a;
-  --bg-card: rgba(15, 21, 35, 0.85);
+  --bg-card: rgba(15, 21, 35, 0.96);
   --bg-card-solid: #0f1523;
   --bg-elevated: #161f33;
-  --bg-navbar: rgba(7, 9, 15, 0.85);
+  --bg-navbar: rgba(7, 9, 15, 0.94);
   --bg-code: #05070c;
   --bg-dropzone: linear-gradient(145deg, rgba(15, 21, 35, 0.9), rgba(22, 31, 51, 0.7));
   --bg-subtle-row: rgba(255, 255, 255, 0.02);
@@ -143,7 +143,8 @@ a { color: inherit; text-decoration: none; }
   position: sticky;
   top: 0;
   z-index: 50;
-  backdrop-filter: blur(16px);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
   background: var(--bg-navbar);
   border-bottom: 1px solid var(--border-subtle);
 }
@@ -191,7 +192,7 @@ a { color: inherit; text-decoration: none; }
   font-size: 0.88rem;
   font-weight: 500;
   color: var(--text-secondary);
-  transition: all 0.2s ease;
+  transition: color 0.15s ease, background-color 0.15s ease, border-color 0.15s ease;
 }
 
 .nav-link:hover { color: var(--text-primary); background: var(--bg-subtle-hover); }
@@ -213,7 +214,7 @@ a { color: inherit; text-decoration: none; }
   background: var(--bg-elevated);
   border: 1px solid var(--border-subtle);
   color: var(--text-primary);
-  transition: all 0.2s ease;
+  transition: border-color 0.15s ease, background-color 0.15s ease;
   font-family: inherit;
 }
 .theme-toggle:hover {
@@ -243,9 +244,8 @@ a { color: inherit; text-decoration: none; }
   border: 1px solid var(--border-subtle);
   border-radius: var(--radius-lg);
   padding: 1.5rem;
-  backdrop-filter: blur(12px);
   box-shadow: var(--shadow-card);
-  transition: border-color 0.25s ease, transform 0.25s ease, background 0.2s ease;
+  transition: border-color 0.18s ease, transform 0.18s ease;
 }
 
 .card-hover:hover {
@@ -291,7 +291,7 @@ a { color: inherit; text-decoration: none; }
   font-size: 0.9rem;
   border: 1px solid transparent;
   cursor: pointer;
-  transition: all 0.2s ease;
+  transition: transform 0.15s ease, border-color 0.15s ease, background-color 0.15s ease, box-shadow 0.15s ease;
 }
 
 .btn-primary {
@@ -338,7 +338,7 @@ a { color: inherit; text-decoration: none; }
   text-align: center;
   background: var(--bg-dropzone);
   cursor: pointer;
-  transition: all 0.25s ease;
+  transition: border-color 0.18s ease, background-color 0.18s ease, box-shadow 0.18s ease;
 }
 .dropzone:hover, .dropzone.dragover {
   border-color: var(--accent-cyan);
@@ -413,7 +413,7 @@ a { color: inherit; text-decoration: none; }
   font-weight: 600;
   font-size: 0.9rem;
   cursor: pointer;
-  transition: all 0.2s;
+  transition: color 0.15s ease, border-bottom-color 0.15s ease;
 }
 .tab-btn:hover { color: var(--text-primary); }
 .tab-btn.active {

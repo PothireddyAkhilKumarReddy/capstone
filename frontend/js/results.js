@@ -117,7 +117,8 @@ document.addEventListener("DOMContentLoaded", async () => {
           borderColor: "#6366f1",
           backgroundColor: "rgba(99, 102, 241, 0.15)",
           fill: true,
-          tension: 0.25,
+          tension: denseTimeline ? 0 : 0.25,
+          borderWidth: denseTimeline ? 1.75 : 2,
           pointBackgroundColor: frameScores.map((s) => (s >= 0.5 ? "#ef4444" : "#10b981")),
           pointRadius: denseTimeline ? 0 : 4,
           pointHoverRadius: 5,
@@ -125,6 +126,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       ],
     },
     options: {
+      animation: denseTimeline ? false : { duration: 250 },
       scales: {
         y: { min: 0, max: 100, grid: { color: ct.grid }, ticks: { color: ct.ticks } },
         x: { grid: { display: false }, ticks: { color: ct.ticks } },
@@ -192,7 +194,7 @@ document.addEventListener("DOMContentLoaded", async () => {
         const hm = heatmaps[idx];
         return `
           <div class="artifact-card">
-            <img src="${API.url(f.url)}" alt="Face ${f.frame_idx}" />
+            <img src="${API.url(f.url)}" alt="Face ${f.frame_idx}" loading="lazy" decoding="async" />
             <div class="artifact-meta">
               <span>Original · F${f.frame_idx}</span>
               <span class="mono" style="color:${f.score >= 0.5 ? "var(--status-fake)" : "var(--status-real)"}">${(f.score * 100).toFixed(1)}%</span>
@@ -201,7 +203,7 @@ document.addEventListener("DOMContentLoaded", async () => {
           ${
             hm && hm.raw_url
               ? `<div class="artifact-card">
-                  <img src="${API.url(hm.raw_url)}" alt="Heatmap ${hm.frame_idx}" />
+                  <img src="${API.url(hm.raw_url)}" alt="Heatmap ${hm.frame_idx}" loading="lazy" decoding="async" />
                   <div class="artifact-meta">
                     <span>Raw Activation Map · F${hm.frame_idx}</span>
                     <span class="mono">Logit C1</span>
@@ -212,7 +214,7 @@ document.addEventListener("DOMContentLoaded", async () => {
           ${
             hm
               ? `<div class="artifact-card">
-                  <img src="${API.url(hm.url)}" alt="Grad-CAM ${hm.frame_idx}" />
+                  <img src="${API.url(hm.url)}" alt="Grad-CAM ${hm.frame_idx}" loading="lazy" decoding="async" />
                   <div class="artifact-meta">
                     <span>Overlay · F${hm.frame_idx}</span>
                     <a href="${API.url(hm.url)}" download="gradcam_frame_${hm.frame_idx}.png" style="color:var(--accent-indigo);font-weight:600;">⬇ PNG</a>
@@ -466,7 +468,7 @@ document.addEventListener("DOMContentLoaded", async () => {
         ch.options.scales.r.pointLabels.color = t.pointLabels;
       }
       ch.options.plugins.legend.labels.color = t.legend;
-      ch.update();
+      ch.update("none");
     });
   });
 

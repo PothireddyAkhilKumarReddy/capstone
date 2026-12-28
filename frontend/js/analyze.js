@@ -152,29 +152,38 @@ document.addEventListener("DOMContentLoaded", () => {
       };
 
       const { job_id } = await API.startAnalysis(currentEvidence.evidence_id, options);
+      let stopped = false;
 
-      const poll = setInterval(async () => {
+      // Sequential polling avoids piling up overlapping HTTP requests while CPU inference runs
+      async function pollNext() {
+        if (stopped) return;
         try {
           const job = await API.pollJob(job_id);
           document.getElementById("progress-msg").textContent = job.message || "";
           updateStages(job.stage, job.progress || 0);
 
           if (job.status === "completed") {
-            clearInterval(poll);
+            stopped = true;
             setTimeout(() => {
               window.location.href = `results.html?id=${currentEvidence.evidence_id}`;
-            }, 450);
-          } else if (job.status === "failed") {
-            clearInterval(poll);
+            }, 300);
+            return;
+          }
+          if (job.status === "failed") {
+            stopped = true;
             showError(job.error || "Analysis failed.");
             runBtn.disabled = false;
+            return;
           }
         } catch (err) {
-          clearInterval(poll);
+          stopped = true;
           showError(err.message);
           runBtn.disabled = false;
+          return;
         }
-      }, window.POSETRUST_CONFIG.POLL_INTERVAL_MS);
+        setTimeout(pollNext, window.POSETRUST_CONFIG.POLL_INTERVAL_MS);
+      }
+      setTimeout(pollNext, window.POSETRUST_CONFIG.POLL_INTERVAL_MS);
     } catch (err) {
       showError(err.message);
       runBtn.disabled = false;
