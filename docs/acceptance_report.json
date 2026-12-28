@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-28T05:26:53.251238+00:00",
+  "generated_at": "2026-12-28T10:56:03.964393+00:00",
   "config": {
     "config_version": "2.1.0",
     "max_upload_mb": 500,
@@ -14,17 +14,17 @@
   "kpi6_secure_recovery_30_trials": {
     "trials": 30,
     "failures": 0,
-    "p50_ms": 47.0,
-    "p95_ms": 55.25,
-    "p99_ms": 62.71
+    "p50_ms": 16.0,
+    "p95_ms": 31.55,
+    "p99_ms": 32.0
   },
   "checks": {
     "NT-1_disagreement_guardrail": {
       "passed": true,
       "expected": "Disagreement flagged & safe escalation",
       "observed": {
-        "overall_fake_probability": 0.8328,
-        "confidence": 0.8328,
+        "overall_fake_probability": 0.8337,
+        "confidence": 0.8337,
         "outcome": "Potential Manipulation",
         "degraded": false,
         "degraded_reasons": [],
@@ -32,7 +32,7 @@
           "effnet_vs_aigen_disagreement",
           "visual_vs_audio_disagreement"
         ],
-        "fusion_mode": "weighted_heuristic",
+        "fusion_mode": "trained_calibrated_lr",
         "modality_weights": {
           "visual": 0.535,
           "spectral": 0.093,
@@ -119,7 +119,7 @@
     },
     "FR-4_contracts_hash_and_multipage_pdf": {
       "passed": true,
-      "pdf_bytes": 19088,
+      "pdf_bytes": 19089,
       "hash_deterministic": true
     },
     "live_model_sha256_integrity": {
@@ -127,19 +127,40 @@
       "observed": {
         "verified": true,
         "degraded": false,
-        "manifest_version": "1.0.0",
+        "manifest_version": "2.0.0",
         "checks": {
           "efficientnet_deepfake.pth": {
             "exists": true,
             "match": true,
             "required": true,
-            "expected_sha256": "2abbab69c5d08447...",
-            "actual_sha256": "2abbab69c5d08447..."
+            "expected_sha256": "dc12ed8a55ea6fb0...",
+            "actual_sha256": "dc12ed8a55ea6fb0..."
+          },
+          "vit_fft_fusion.joblib": {
+            "exists": true,
+            "match": true,
+            "required": true,
+            "expected_sha256": "a31fdd16d6f48882...",
+            "actual_sha256": "a31fdd16d6f48882..."
+          },
+          "pose_temporal_gru.pth": {
+            "exists": true,
+            "match": true,
+            "required": true,
+            "expected_sha256": "ac56a812391eb30e...",
+            "actual_sha256": "ac56a812391eb30e..."
+          },
+          "multimodal_fusion.joblib": {
+            "exists": true,
+            "match": true,
+            "required": true,
+            "expected_sha256": "256b8d2675eee90b...",
+            "actual_sha256": "256b8d2675eee90b..."
           },
           "face_detection_yunet_2023mar.onnx": {
             "exists": true,
             "match": true,
-            "required": false,
+            "required": true,
             "expected_sha256": "8f2383e4dd3cfbb4...",
             "actual_sha256": "8f2383e4dd3cfbb4..."
           }
