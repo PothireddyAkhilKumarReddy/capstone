@@ -196,27 +196,31 @@ def build_pdf():
     pdf.set_font("Times", "B", 16.5)
     pdf.set_text_color(10, 10, 10)
     pdf.multi_cell(
-        CONTENT_W, 6.8,
-        safe("PoseTrust: Explainable Multimodal Deepfake Detection Using Whole-Body Pose Dynamics, Spectral Attribution, and Fail-Secure Forensic Custody"),
+        CONTENT_W, 6.5,
+        safe("PoseTrust: Explainable Audio-Visual Deepfake Detection Using Whole-Body Pose Dynamics for Forensic Video Authentication"),
         align="C",
+        new_x="LMARGIN",
+        new_y="NEXT",
     )
-    pdf.ln(2.2)
-    pdf.set_font("Times", "", 9.8)
+    pdf.ln(2.0)
+    pdf.set_font("Times", "", 9.4)
     pdf.set_x(LM)
     pdf.multi_cell(
-        CONTENT_W, 4.4,
-        safe("Akella Lakshmi Ananya, Pothireddy Akhil Kumar Reddy, Gangitla Mounika, Muppidi Venkata Sai Reethika, and P. Anusha"),
+        CONTENT_W, 4.2,
+        safe("Anusha Papasani^1, Rajyalakshmi Kottapalli^1, Akella Lakshmi Ananya^1, Gangitla Mounika^1,\n"
+             "Pothireddy Akhil Kumar Reddy^1, Muppidi Venkata Sai Reethika^1, and Sivarambabu Gogineni^2"),
         align="C",
         new_x="LMARGIN",
         new_y="NEXT",
     )
     pdf.set_x(LM)
-    pdf.set_font("Times", "I", 8.6)
+    pdf.set_font("Times", "I", 8.0)
     pdf.set_text_color(45, 45, 45)
     pdf.multi_cell(
-        CONTENT_W, 4.0,
-        safe("Department of Computer Science and Engineering, Koneru Lakshmaiah Education Foundation (KL University)\n"
-             "Vaddeswaram, Andhra Pradesh 522302, India  |  Emails: {2300030017, 2300031067, 2300032747, 2300032779}@kluniversity.in"),
+        CONTENT_W, 3.6,
+        safe("^1Dept. of CSE, Koneru Lakshmaiah Education Foundation, Green Fields, Vaddeswaram, Guntur, Andhra Pradesh, India\n"
+             "^2Dept. of CSE, NRI Institute of Technology, Visadala, Medikonduru, Guntur, Andhra Pradesh 522438, India\n"
+             "anushapapasani@kluniversity.in, rajyalakshmi.kottapalli@gmail.com, {2300030017, 2300032747, 2300031067, 2300032779}@kluniversity.in, sivaram687@gmail.com"),
         align="C",
         new_x="LMARGIN",
         new_y="NEXT",
@@ -282,22 +286,22 @@ def build_pdf():
     pdf.sub_heading("A. Deepfake Benchmarks and Generalization Limits")
     pdf.write_col_text(safe(
         "FaceForensics++ [1] standardized facial manipulation families across raw, c23, and c40 compression. Celeb-DF v2 [2] and DFDC [3] raised "
-        "realism and in-the-wild diversity. Extending beyond visual-only fakes, FakeAVCeleb [4] paired face edits with cloned speech, and "
-        "MAVOS-DD [5] introduced multilingual open-set audio-video fakes spanning lip-sync, reenactment, and voice conversion. For still-image "
-        "synthesis, Community Forensics [6] trained detectors across 4,803 generators to boost out-of-distribution generalization."
+        "realism and diversity, while DeepfakeBench [23] unified preprocessing and cross-manipulation testing. Beyond visual-only fakes, "
+        "FakeAVCeleb [4] paired face edits with cloned speech, AV-Deepfake1M [25] introduced LLM-driven audio-visual edits, and MAVOS-DD [5] "
+        "provided multilingual open-set audio-video fakes. For still-image synthesis, Community Forensics [6] scaled training across 4,803 generators."
     ))
     pdf.sub_heading("B. Spatial, Spectral, Audio-Visual, and Pose Cues")
     pdf.write_col_text(safe(
-        "EfficientNet [7] provides strong compute-efficient facial forgery scoring, while Vision Transformers [8] model global patch interactions. "
-        "Frank et al. [9] and Durall et al. [10] showed that CNN upsampling distorts high-frequency spectra detectable via Fourier/DCT transforms. "
-        "On the audio-visual axis, SyncNet [18] learned lip-audio alignment, LipForensics [19] targeted mouth-motion irregularities, and Wav2Vec 2.0 "
-        "[17] enabled self-supervised synthetic speech detection. Efficient CPU preprocessing leverages MTCNN [13] and YuNet [12], while whole-body "
-        "tracking has advanced via RTMPose [14] and 133-keypoint RTMW [15] coupled with GRU temporal encoders [16]."
+        "EfficientNet [7], Vision Transformers [8], and Self-Blended Images (SBI) [22] advance spatial forgery detection, while Frank et al. [9] "
+        "and Durall et al. [10] expose CNN upsampling artifacts in frequency space. SyncNet [18], LipForensics [19], and POI-AV [24] target "
+        "audio-visual lip and speaker consistency; Wav2Vec 2.0 [17] and WavLM [28] enable synthetic speech detection (PoseTrust deploys Wav2Vec 2.0 "
+        "for CPU efficiency). Early head-pose forensics [21] motivated structural tracking via MTCNN [13], YuNet [12], RTMPose [14], DWPose [27], "
+        "and 133-keypoint RTMW [15], feeding GRU encoders [16] or graph models such as ST-GCN [26]."
     ))
     pdf.sub_heading("C. Explainability and Forensic Integrity")
     pdf.write_col_text(safe(
-        "Grad-CAM [11] highlights regions driving target logits, though forensic review requires distinguishing gradient sensitivity from pixel masks. "
-        "NIST FIPS 180-4 SHA-256 [20] guarantees post-intake byte integrity. Table I compares PoseTrust against conventional detection paradigms."
+        "Grad-CAM [11] provides lightweight logit attribution alongside Integrated Gradients [29], though sensitivity maps are distinct from "
+        "calibrated forgery masks. NIST FIPS 180-4 SHA-256 [20] guarantees post-intake byte integrity. Table I compares prior paradigms."
     ))
 
     # Wide Fig 1 on top of Page 2, followed cleanly by Table I + Section III
@@ -486,8 +490,10 @@ def build_pdf():
         "PoseTrust explicitly documents five operational boundaries: (1) SHA-256 verifies post-intake byte integrity only, not original camera "
         "authenticity, and social apps routinely strip EXIF/C2PA tags; (2) single-backbone O3 FNR (96.48%) reveals vulnerability to unseen generators "
         "prior to multi-generator retraining; (3) Grad-CAM indicates relative logit sensitivity rather than calibrated pixel masks; (4) tight head-only "
-        "crops disable TemporalPoseBiGRU and silent tracks disable speech forensics; and (5) formal two-rater human evaluation under the frozen "
-        "5-criterion KPI-2 rubric (target >= 80/100) remains pending. Outputs are investigative indicators for human-led review, never standalone legal proof."
+        "crops disable TemporalPoseBiGRU and silent tracks disable speech forensics; (5) Celeb-DF v2, FF++ C23, and MAVOS-DD are used under "
+        "academic non-commercial terms (illustrative face figures should cite licensed benchmark origin or anonymize unconsented faces before "
+        "camera-ready); and (6) formal two-rater human evaluation under KPI-2 (target >= 80/100) remains pending. Outputs are investigative "
+        "indicators for human-led review, never standalone legal proof."
     ))
 
     # VIII. Conclusion
@@ -497,8 +503,9 @@ def build_pdf():
         "shoulder-gated 133-keypoint whole-body pose dynamics, speech-gated Wav2Vec2 and MAR lip-sync, Grad-CAM attribution, SHA-256 intake/weight "
         "pinning, and fail-secure abstention. Experiments confirm 0.9981 clean and 0.9866 compressed ROC-AUC alongside 7/7 negative tests and 9/9 "
         "API contracts, while exposing the unseen-O3 FNR gap (96.48%). Immediate next steps include multi-generator v3.0 training (Celeb-DF v2, "
-        "FF++ C23, and video-grouped visual MAVOS-DD crops excluding audio-only fakes, with cosine annealing, 0.05 label smoothing, and C=0.2 ViT+FFT "
-        "regularization), the two-rater KPI-2 study, and containerized public deployment."
+        "FF++ C23, video-grouped visual MAVOS-DD crops excluding audio-only fakes, cosine annealing, 0.05 label smoothing, C=0.2 ViT+FFT, and SBI "
+        "[22]); evaluating FakeAVCeleb [4], AV-Deepfake1M [25], ST-GCN [26], DWPose [27], WavLM [28], cross-modal attention, and Integrated Gradients "
+        "[29]; the two-rater KPI-2 study; and containerized public deployment."
     ))
 
     # References (IEEE numbered [1]-[20])
@@ -524,9 +531,18 @@ def build_pdf():
         "[18] J. S. Chung and A. Zisserman, \"Out of time: Automated lip sync in the wild,\" in Proc. ACCV Workshops, 2016, pp. 251-263.",
         "[19] A. Haliassos, K. Vougioukas, S. Petridis, and M. Pantic, \"Lips don't lie: A generalisable and robust approach to face forgery detection,\" in Proc. IEEE/CVF CVPR, 2021, pp. 5037-5047.",
         "[20] National Institute of Standards and Technology, \"Secure Hash Standard (SHS),\" FIPS PUB 180-4, Aug. 2015, doi: 10.6028/NIST.FIPS.180-4.",
+        "[21] X. Yang, Y. Li, and S. Lyu, \"Exposing deep fakes using inconsistent head poses,\" in Proc. IEEE ICASSP, 2019, pp. 8261-8265.",
+        "[22] K. Shiohara and T. Yamasaki, \"Detecting deepfakes with self-blended images,\" in Proc. IEEE/CVF CVPR, 2022, pp. 18720-18729.",
+        "[23] Z. Yan, Y. Zhang, X. Yuan, S. Lyu, and B. Wu, \"DeepfakeBench: A comprehensive benchmark of deepfake detection,\" in Proc. NeurIPS Datasets & Benchmarks, 2023.",
+        "[24] D. Cozzolino, A. Pianese, M. Niessner, and L. Verdoliva, \"Audio-visual person-of-interest DeepFake detection,\" in Proc. IEEE/CVF CVPRW, 2023, pp. 943-952.",
+        "[25] Z. Cai et al., \"AV-Deepfake1M: A large-scale LLM-driven audio-visual deepfake dataset,\" in Proc. ACM MM, 2024, pp. 7414-7423.",
+        "[26] S. Yan, Y. Xiong, and D. Lin, \"Spatial temporal graph convolutional networks for skeleton-based action recognition,\" in Proc. AAAI, 2018.",
+        "[27] Z. Yang, A. Zeng, C. Yuan, and Y. Li, \"Effective whole-body pose estimation with two-stages distillation,\" in Proc. IEEE/CVF ICCVW, 2023, pp. 4210-4220.",
+        "[28] S. Chen et al., \"WavLM: Large-scale self-supervised pre-training for full stack speech processing,\" IEEE J. Sel. Topics Signal Process., vol. 16, no. 6, pp. 1505-1518, 2022.",
+        "[29] M. Sundararajan, A. Taly, and Q. Yan, \"Axiomatic attribution for deep networks,\" in Proc. ICML (PMLR 70), 2017, pp. 3319-3328.",
     ]
     for r in refs:
-        pdf.write_col_text(safe(r), size=7.1, lh=2.95, align="J", space_after=0.9)
+        pdf.write_col_text(safe(r), size=6.6, lh=2.68, align="J", space_after=0.65)
 
     out_pdf = PAPER_DIR / "PoseTrust_IEEE_Preview.pdf"
     pdf.output(str(out_pdf))

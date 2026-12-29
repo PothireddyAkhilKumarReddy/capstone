@@ -15,14 +15,23 @@
 
 \begin{document}
 
-\title{PoseTrust: Explainable Multimodal Deepfake Detection Using Whole-Body Pose Dynamics, Spectral Attribution, and Fail-Secure Forensic Custody}
+\title{PoseTrust: Explainable Audio-Visual Deepfake Detection Using Whole-Body Pose Dynamics for Forensic Video Authentication}
 
 \author{
-\IEEEauthorblockN{Akella Lakshmi Ananya, Pothireddy Akhil Kumar Reddy, Gangitla Mounika, Muppidi Venkata Sai Reethika, and P. Anusha}
-\IEEEauthorblockA{Department of Computer Science and Engineering\\
-Koneru Lakshmaiah Education Foundation (KL University)\\
-Vaddeswaram, Andhra Pradesh 522302, India\\
-Emails: \{2300030017, 2300031067, 2300032747, 2300032779\}@kluniversity.in}
+\IEEEauthorblockN{
+Anusha Papasani\IEEEauthorrefmark{1},
+Rajyalakshmi Kottapalli\IEEEauthorrefmark{1},
+Akella Lakshmi Ananya\IEEEauthorrefmark{1},
+Gangitla Mounika\IEEEauthorrefmark{1},\\
+Pothireddy Akhil Kumar Reddy\IEEEauthorrefmark{1},
+Muppidi Venkata Sai Reethika\IEEEauthorrefmark{1}, and
+Sivarambabu Gogineni\IEEEauthorrefmark{2}
+}
+\IEEEauthorblockA{\IEEEauthorrefmark{1}Department of Computer Science and Engineering, Koneru Lakshmaiah Education Foundation,\\
+Green Fields, Vaddeswaram, Guntur, Andhra Pradesh, India}
+\IEEEauthorblockA{\IEEEauthorrefmark{2}Department of Computer Science and Engineering, NRI Institute of Technology,\\
+Visadala, Medikonduru, Guntur, Andhra Pradesh 522438, India\\
+Emails: anushapapasani@kluniversity.in, rajyalakshmi.kottapalli@gmail.com, \{2300030017, 2300032747, 2300031067, 2300032779\}@kluniversity.in, sivaram687@gmail.com}
 }
 
 \maketitle
@@ -54,13 +63,13 @@ The remainder of this paper reviews related work (Section~\ref{sec:related}), de
 \label{sec:related}
 
 \subsection{Deepfake Benchmarks and Generalization Limits}
-FaceForensics++~\cite{rossler2019ffpp} established standardized manipulation families (Deepfakes, Face2Face, FaceSwap, NeuralTextures) across raw, c23, and c40 compression levels. Celeb-DF~v2~\cite{li2020celebdf} raised visual realism to expose artifacts that inflated early detector accuracy, while DFDC~\cite{dolhansky2020dfdc} introduced large-scale in-the-wild video diversity. Extending beyond visual-only benchmarks, FakeAVCeleb~\cite{khalid2021fakeavceleb} combined facial manipulations with cloned speech, and MAVOS-DD~\cite{croitoru2025mavosdd} introduced multilingual open-set audio-video fakes spanning modern lip-sync, reenactment, and voice-conversion generators. For still-image diffusion and GAN synthesis, Community Forensics~\cite{park2025community} demonstrated that scaling training diversity across thousands of generators substantially improves out-of-distribution generalization.
+FaceForensics++~\cite{rossler2019ffpp} established standardized manipulation families (Deepfakes, Face2Face, FaceSwap, NeuralTextures) across raw, c23, and c40 compression levels. Celeb-DF~v2~\cite{li2020celebdf} raised visual realism to expose artifacts that inflated early detector accuracy, while DFDC~\cite{dolhansky2020dfdc} introduced large-scale in-the-wild video diversity. DeepfakeBench~\cite{yan2023deepfakebench} subsequently standardized preprocessing and cross-manipulation protocols, showing that seemingly minor backbone and augmentation choices rival architectural novelty in generalization impact. Extending beyond visual-only benchmarks, FakeAVCeleb~\cite{khalid2021fakeavceleb} combined facial manipulations with cloned speech, AV-Deepfake1M~\cite{cai2024avdeepfake1m} introduced LLM-driven localized audio-visual edits, and MAVOS-DD~\cite{croitoru2025mavosdd} provided multilingual open-set audio-video fakes spanning lip-sync, reenactment, and voice-conversion generators. For still-image diffusion and GAN synthesis, Community Forensics~\cite{park2025community} demonstrated that scaling training diversity across thousands of generators substantially improves out-of-distribution generalization.
 
 \subsection{Spatial, Spectral, Audio-Visual, and Pose Cues}
-EfficientNet~\cite{tan2019efficientnet} remains a strong compute-efficient backbone for facial forgery detection, while Vision Transformers (ViT)~\cite{dosovitskiy2021vit} capture global patch relationships. Because CNN upsampling and generative decoders alter high-frequency distributions, Frank et al.~\cite{frank2020freq} and Durall et al.~\cite{durall2020upconv} showed that frequency-domain representations expose artifacts invisible in RGB space. On the audio-visual axis, SyncNet~\cite{chung2016syncnet} learned audio-lip synchronization embeddings, LipForensics~\cite{haliassos2021lipforensics} targeted high-level mouth-motion irregularities for cross-manipulation robustness, and Wav2Vec~2.0~\cite{baevski2020wav2vec2} enabled self-supervised speech representations effective for synthetic-voice detection. Fast on-device preprocessing relies on detectors such as MTCNN~\cite{zhang2016mtcnn} and YuNet~\cite{wu2023yunet}, while whole-body kinematic tracking has advanced via SimCC-based RTMPose~\cite{jiang2023rtmpose} and 133-keypoint RTMW~\cite{jiang2024rtmw} coupled with gated recurrent sequence modeling (GRU)~\cite{cho2014gru}.
+EfficientNet~\cite{tan2019efficientnet} remains a strong compute-efficient backbone for facial forgery detection, while Vision Transformers (ViT)~\cite{dosovitskiy2021vit} capture global patch relationships and synthetic blending augmentations such as Self-Blended Images (SBI)~\cite{shiohara2022sbi} improve cross-dataset robustness. Because CNN upsampling and generative decoders alter high-frequency distributions, Frank et al.~\cite{frank2020freq} and Durall et al.~\cite{durall2020upconv} showed that frequency-domain representations expose artifacts invisible in RGB space. On the audio-visual axis, SyncNet~\cite{chung2016syncnet} learned audio-lip synchronization embeddings, LipForensics~\cite{haliassos2021lipforensics} targeted high-level mouth-motion irregularities, and POI-AV~\cite{cozzolino2023poiav} verified speaker-specific audio-visual identity consistency. Self-supervised speech encoders such as Wav2Vec~2.0~\cite{baevski2020wav2vec2} and WavLM~\cite{chen2022wavlm} power synthetic-speech detection; PoseTrust uses Wav2Vec~2.0 for lightweight CPU deployment while reserving WavLM for future scaling. Early geometric forensics exposed inconsistent 3D head poses~\cite{yang2019headpose}; modern fast preprocessing relies on MTCNN~\cite{zhang2016mtcnn} and YuNet~\cite{wu2023yunet}, while whole-body tracking has advanced via RTMPose~\cite{jiang2023rtmpose}, DWPose~\cite{yang2023dwpose}, and 133-keypoint RTMW~\cite{jiang2024rtmw}, supporting both recurrent GRU encoders~\cite{cho2014gru} (used in PoseTrust) and graph convolutions such as ST-GCN~\cite{yan2018stgcn}.
 
 \subsection{Explainability, Calibration, and Forensic Integrity}
-Post-hoc gradient attribution via Grad-CAM~\cite{selvaraju2017gradcam} highlights discriminative regions influencing a classifier's target logit, though forensic practitioners require explicit caveats distinguishing sensitivity maps from calibrated pixel forgery masks. Meanwhile, cryptographic digest standards such as NIST FIPS~180-4 SHA-256~\cite{nist2015fips180} guarantee byte-level chain-of-custody integrity after evidence intake. Table~\ref{tab:comparison} summarizes how PoseTrust unifies these capabilities alongside explicit degraded-mode abstention and automated negative testing.
+Post-hoc gradient attribution via Grad-CAM~\cite{selvaraju2017gradcam} highlights discriminative regions influencing a classifier's target logit with low CPU overhead, complementing path-based methods such as Integrated Gradients~\cite{sundararajan2017ig}, though forensic practitioners must distinguish sensitivity maps from calibrated pixel forgery masks. Meanwhile, cryptographic digest standards such as NIST FIPS~180-4 SHA-256~\cite{nist2015fips180} guarantee byte-level chain-of-custody integrity after evidence intake. Table~\ref{tab:comparison} summarizes how PoseTrust unifies these capabilities alongside explicit degraded-mode abstention and automated negative testing.
 
 \begin{table}[t]
 \centering
@@ -287,6 +296,7 @@ A transparent forensic system must state what it cannot guarantee:
     \item \textbf{Cross-manipulation vulnerability:} The CP-II O3 result (\OThreeAUC{} ROC-AUC, \OThreeFNR{} FNR) demonstrates that single-backbone CNNs trained primarily on Celeb-DF~v2 and limited FF++ subsets miss novel manipulation generators unless explicitly retrained on diverse multi-generator corpora.
     \item \textbf{Attribution semantics:} Grad-CAM heatmaps reflect relative gradient sensitivity on the Manipulation logit and should not be interpreted as calibrated pixel-level forgery segmentation masks.
     \item \textbf{Pose visibility and audio energy gates:} Tight head-only crops lacking shoulders disable \texttt{TemporalPoseBiGRU} to prevent scale-collapse false alarms, and ambient/quiet recordings disable speech forensics.
+    \item \textbf{Dataset licensing and human-face privacy:} Benchmark training uses publicly released academic datasets (Celeb-DF~v2~\cite{li2020celebdf}, FaceForensics++~C23~\cite{rossler2019ffpp}, and MAVOS-DD~\cite{croitoru2025mavosdd}) under their respective non-commercial research terms. Before camera-ready publication, illustrative qualitative face figures (Fig.~\ref{fig:qual}) should use exclusively licensed benchmark samples with dataset attribution or anonymized facial overlays.
     \item \textbf{Pending human-rater study:} While automated negative tests pass 7/7, formal multi-rater human usability evaluation under the project's frozen 5-criterion rubric (target $\geq 80/100$) remains future work prior to field deployment.
 \end{itemize}
 
@@ -297,7 +307,13 @@ All outputs are intended strictly for defensive cybersecurity research and human
 
 This paper presented \textit{PoseTrust} (\SysVersion), an explainable multimodal forensic video authentication framework unifying zero-skip facial forgery detection, full-frame AI synthesis screening, 1,080-d ViT-B/16 + 2D FFT fusion, shoulder-gated 133-keypoint whole-body pose dynamics, speech-gated Wav2Vec2 and lag-swept MAR lip-sync analysis, Grad-CAM attribution, SHA-256 intake/weight pinning, and fail-secure abstention. Empirical evaluation across leakage-free CP-I ($n{=}5{,}514$) and multi-dataset CP-II ($n{=}40\text{k}/5\text{k}/5\text{k}/5\text{k}/240$ videos) protocols validates strong clean (\OTwoCleanAUC{}) and compressed (\QFortyAUC{}) ROC-AUC alongside complete operational security compliance (7/7 negative tests, 9/9 API tests, $p_{95}=\KPISixPNineFive{}$~ms recovery), while transparently documenting an unseen-method O3 FNR surge to \OThreeFNR{}.
 
-Future work centers on three immediate milestones: (1) executing the multi-generator \texttt{v3.0} training pipeline combining Celeb-DF~v2, FF++~C23, and \textit{video-grouped} visual face crops from MAVOS-DD (strictly excluding audio-only fakes and oversampling strictly inside the training fold to prevent leakage) with cosine annealing, label smoothing (0.05), and stronger ViT+FFT regularization ($C{=}0.2$); (2) completing the independent two-rater forensic rubric assessment and end-to-end latency profiling across longer 1080p clips; and (3) containerized public deployment separating the static web studio from a GPU/CPU-scalable API backend.
+Future work centers on three immediate milestones: (1) executing the multi-generator \texttt{v3.0} training pipeline combining Celeb-DF~v2, FF++~C23, and \textit{video-grouped} visual face crops from MAVOS-DD (strictly excluding audio-only fakes and oversampling strictly inside the training fold to prevent leakage) with cosine annealing, label smoothing (0.05), stronger ViT+FFT regularization ($C{=}0.2$), and self-blended synthesis~\cite{shiohara2022sbi}; (2) extending the benchmark suite to FakeAVCeleb~\cite{khalid2021fakeavceleb} and AV-Deepfake1M~\cite{cai2024avdeepfake1m} while evaluating graph-based ST-GCN~\cite{yan2018stgcn} pose encoders, DWPose~\cite{yang2023dwpose} distillation, WavLM~\cite{chen2022wavlm} audio backbones, cross-modal attention fusion, and Integrated Gradients~\cite{sundararajan2017ig}; and (3) completing the independent two-rater forensic rubric assessment and containerized public deployment.
+
+% SUBMISSION CHECKLIST (remove before final camera-ready upload):
+% 1. Confirm all 7 authors approve authorship, order, affiliations, and emails.
+% 2. Replace any unattributed test-video frame in Fig. 5 with a licensed benchmark sample (FF++/Celeb-DF/MAVOS-DD).
+% 3. Add target IEEE conference copyright notice (\IEEEpubid{...}) and AI-assisted editing disclosure per venue policy.
+% 4. Verify similarity score (<15-20%) via iThenticate/Turnitin and update abstract registration text to match final numbers.
 
 \balance
 \bibliographystyle{IEEEtran}
